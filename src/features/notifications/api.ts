@@ -82,7 +82,7 @@ export function markAllRead(qc: QueryClient): Promise<void> {
   return readAllInFlight;
 }
 
-/** ✕ on an item: gone from the list (dismiss counts as read). A notice already gone (404) is dropped all the same. */
+/** ✕ on an item: gone from the list (dismiss counts as read). A notice already gone (NOT_FOUND) is dropped all the same. */
 export async function dismissNotice(qc: QueryClient, id: string): Promise<boolean> {
   try {
     const { data } = await api.POST("/api/v1/notifications/{id}/dismiss", { params: { path: { id } } });
@@ -90,7 +90,7 @@ export async function dismissNotice(qc: QueryClient, id: string): Promise<boolea
     if (data) setUnread(qc, data.unreadCount);
     return true;
   } catch (error) {
-    if (toApiError(error).status === 404) {
+    if (toApiError(error).errorCode === "NOT_FOUND") {
       removeNotice(qc, id);
       return true;
     }

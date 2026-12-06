@@ -184,7 +184,7 @@ describe("the ♥ (P3-27)", () => {
 
   it("a refused ♥ rolls back", async () => {
     const user = userEvent.setup();
-    server.use(signedIn(), ...catalogue(1), http.get("*/api/v1/me/favourites", () => HttpResponse.json([])), http.put("*/api/v1/me/favourites/:id", () => problem(404, "NOT_FOUND")));
+    server.use(signedIn(), ...catalogue(1), http.get("*/api/v1/me/favourites", () => HttpResponse.json([])), http.put("*/api/v1/me/favourites/:id", () => problem(400, "NOT_FOUND")));
     renderRoute("/games");
 
     // the same game sits in the Popular rail and the grid: every heart for it flips back
@@ -215,7 +215,7 @@ describe("the ♥ (P3-27)", () => {
 
 describe("game detail (P3-27)", () => {
   it("a game the skin does not show is the not-found page for a game, hot games in its place", async () => {
-    server.use(...catalogue(2), http.get("*/api/v1/games/:id", () => problem(404, "NOT_FOUND")));
+    server.use(...catalogue(2), http.get("*/api/v1/games/:id", () => problem(400, "NOT_FOUND")));
     renderRoute(`/games/${game(9).id}`);
     expect(await screen.findByRole("heading", { level: 1, name: "This game isn’t here anymore" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Browse all games" })).toHaveAttribute("href", "/games");

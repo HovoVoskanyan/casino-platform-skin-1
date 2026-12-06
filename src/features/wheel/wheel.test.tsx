@@ -49,7 +49,7 @@ const GAMES: Record<string, { name: string; providerName: string }> = {
 };
 const gameReads = () => http.get("*/api/v1/games/:id", ({ params }) => {
   const g = GAMES[String(params.id)];
-  if (!g) return problem(404, "NOT_FOUND");
+  if (!g) return problem(400, "NOT_FOUND");
   return HttpResponse.json({ ...game(1), id: String(params.id), ...g, logoUrl: null, description: null, rtp: null, volatility: null });
 });
 const CHOOSE_BY = "2026-10-18T15:59:00Z";

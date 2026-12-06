@@ -109,7 +109,7 @@ describe("My bonuses (P3-29)", () => {
   });
 
   it.each([
-    ["NOT_FOUND", 404, "This offer ended before the claim went through. It is no longer available."],
+    ["NOT_FOUND", 400, "This offer ended before the claim went through. It is no longer available."],
     ["BONUS_NOT_ELIGIBLE", 409, "This bonus was already used on your account."],
   ])("a %s refusal says so on the card and takes the claim away", async (code, status, copy) => {
     const user = userEvent.setup();

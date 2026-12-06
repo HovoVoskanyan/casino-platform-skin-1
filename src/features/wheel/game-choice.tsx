@@ -35,8 +35,9 @@ function problemOf(e: unknown): Problem {
   if (errorCode === "WHEEL_NOT_AVAILABLE") return "expired";
   if (errorCode === "GAME_LAUNCH_REQUIRED") return "launchRequired"; // a 409 that keeps the prize: before the CONFLICT rule
   if (errorCode === "PLAYER_RESTRICTED") return "restricted";
+  // NOT_FOUND before the 400 rule: the edge answers a service's "no such spin" as 400 NOT_FOUND (owner 2026-12-05).
+  if (errorCode === "NOT_FOUND") return "gone";
   if (errorCode === "VALIDATION_FAILED" || status === 400) return "invalid";
-  if (errorCode === "NOT_FOUND" || status === 404) return "gone";
   if (errorCode === "CONFLICT" || status === 409) return "conflict";
   return "generic";
 }

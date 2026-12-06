@@ -29,7 +29,7 @@ describe("the session probe", () => {
     // including the anonymous lobby, which does not need identity at all.
     server.use(http.get("*/api/id/sessions", () => HttpResponse.json({ status: 502, errorCode: "UPSTREAM_UNAVAILABLE" }, { status: 502 })));
     await expect(fetchState()).resolves.toEqual({ signedIn: false, degraded: true });
-    server.use(http.get("*/api/id/sessions", () => HttpResponse.json({ status: 404, errorCode: "UNKNOWN_HOST" }, { status: 404 })));
+    server.use(http.get("*/api/id/sessions", () => HttpResponse.json({ status: 400, errorCode: "UNKNOWN_HOST" }, { status: 400 })));
     await expect(fetchState()).resolves.toEqual({ signedIn: false, degraded: true });
   });
 });

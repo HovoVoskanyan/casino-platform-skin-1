@@ -1203,15 +1203,6 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description Not Found */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
                 /** @description Conflict */
                 409: {
                     headers: {
@@ -1290,15 +1281,6 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description Not Found */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
             };
         };
         put?: never;
@@ -1316,7 +1298,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One game the skin shows; 404 for a game it does not (hidden, inactive, or another skin's). */
+        /** One game the skin shows; NOT_FOUND for a game it does not (hidden, inactive, or another skin's). */
         get: {
             parameters: {
                 query?: never;
@@ -1338,7 +1320,7 @@ export interface paths {
                     };
                 };
                 /** @description Not Found */
-                404: {
+                400: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1383,7 +1365,7 @@ export interface paths {
                     };
                 };
                 /** @description Not Found */
-                404: {
+                400: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1428,7 +1410,7 @@ export interface paths {
                     };
                 };
                 /** @description Not Found */
-                404: {
+                400: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1483,15 +1465,6 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description Not Found */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
             };
         };
         put?: never;
@@ -1529,7 +1502,7 @@ export interface paths {
                     };
                 };
                 /** @description Not Found */
-                404: {
+                400: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1554,7 +1527,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One live promotion with its full terms; 404 when inactive, out of window or unknown. */
+        /** One live promotion with its full terms; NOT_FOUND when inactive, out of window or unknown. */
         get: {
             parameters: {
                 query?: never;
@@ -1576,7 +1549,7 @@ export interface paths {
                     };
                 };
                 /** @description Not Found */
-                404: {
+                400: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1621,7 +1594,7 @@ export interface paths {
                     };
                 };
                 /** @description Not Found */
-                404: {
+                400: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1701,7 +1674,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** ♥ a game the skin shows. Idempotent; 404 for a game the skin does not show; 409 past the favourites ceiling. */
+        /** ♥ a game the skin shows. Idempotent; NOT_FOUND for a game the skin does not show; 409 past the favourites ceiling. */
         put: {
             parameters: {
                 query?: never;
@@ -1720,6 +1693,15 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description Not Found */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
                 /** @description Unauthorized */
                 401: {
                     headers: {
@@ -1731,15 +1713,6 @@ export interface paths {
                 };
                 /** @description Forbidden */
                 403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description Not Found */
-                404: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2243,7 +2216,7 @@ export interface paths {
                     };
                 };
                 /** @description Not Found */
-                404: {
+                400: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2295,15 +2268,6 @@ export interface paths {
                 };
                 /** @description Bad Request */
                 400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description Not Found */
-                404: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2386,7 +2350,7 @@ export interface paths {
                     };
                 };
                 /** @description Not Found */
-                404: {
+                400: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2520,7 +2484,7 @@ export interface paths {
                     };
                 };
                 /** @description Not Found */
-                404: {
+                400: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2641,7 +2605,7 @@ export interface paths {
                     };
                 };
                 /** @description Not Found */
-                404: {
+                400: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2821,15 +2785,6 @@ export interface paths {
                         "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description Not Found */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
                 /** @description Conflict */
                 409: {
                     headers: {
@@ -2951,15 +2906,6 @@ export interface paths {
                 };
                 /** @description Bad Request */
                 400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description Not Found */
-                404: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -3171,7 +3117,7 @@ export interface paths {
                     };
                 };
                 /** @description Not Found */
-                404: {
+                400: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -3254,7 +3200,7 @@ export interface paths {
                     };
                 };
                 /** @description Not Found */
-                404: {
+                400: {
                     headers: {
                         [name: string]: unknown;
                     };

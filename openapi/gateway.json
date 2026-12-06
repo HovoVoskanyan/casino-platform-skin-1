@@ -3,7 +3,7 @@
   "info": {
     "title": "Casino platform — player API (gateway)",
     "version": "1.0.0",
-    "description": "Every player-facing route the gateway forwards, from identity (under /api/id), core, payments and bonus. Auth travels in httpOnly cookies by default; send `X-Auth-Transport: bearer` to receive tokens in the body instead. Edge errors are RFC 7807 problems with errorCode UNKNOWN_HOST, COUNTRY_BLOCKED (451), SKIN_MISMATCH (403), RATE_LIMITED (429) or UPSTREAM_UNAVAILABLE (502)."
+    "description": "Every player-facing route the gateway forwards, from identity (under /api/id), core, payments and bonus. Auth travels in httpOnly cookies by default; send `X-Auth-Transport: bearer` to receive tokens in the body instead. Edge errors are RFC 7807 problems with errorCode UNKNOWN_HOST (400), ROUTE_NOT_FOUND (400), COUNTRY_BLOCKED (451), SKIN_MISMATCH (403), RATE_LIMITED (429) or UPSTREAM_UNAVAILABLE (502). Nothing here answers 404: an id the caller may not see is 400 with errorCode NOT_FOUND, and \"nothing yet\" is 200 with an empty list or a null."
   },
   "servers": [
     {
@@ -921,16 +921,6 @@
               }
             }
           },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
           "409": {
             "description": "Conflict",
             "content": {
@@ -1051,16 +1041,6 @@
                 }
               }
             }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
           }
         },
         "security": []
@@ -1071,7 +1051,7 @@
         "tags": [
           "Lobby (guest)"
         ],
-        "summary": "One game the skin shows; 404 for a game it does not (hidden, inactive, or another skin's).",
+        "summary": "One game the skin shows; NOT_FOUND for a game it does not (hidden, inactive, or another skin's).",
         "parameters": [
           {
             "name": "id",
@@ -1094,7 +1074,7 @@
               }
             }
           },
-          "404": {
+          "400": {
             "description": "Not Found",
             "content": {
               "application/problem+json": {
@@ -1128,7 +1108,7 @@
               }
             }
           },
-          "404": {
+          "400": {
             "description": "Not Found",
             "content": {
               "application/problem+json": {
@@ -1162,7 +1142,7 @@
               }
             }
           },
-          "404": {
+          "400": {
             "description": "Not Found",
             "content": {
               "application/problem+json": {
@@ -1214,16 +1194,6 @@
                 }
               }
             }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
           }
         },
         "security": []
@@ -1249,7 +1219,7 @@
               }
             }
           },
-          "404": {
+          "400": {
             "description": "Not Found",
             "content": {
               "application/problem+json": {
@@ -1268,7 +1238,7 @@
         "tags": [
           "Lobby (guest)"
         ],
-        "summary": "One live promotion with its full terms; 404 when inactive, out of window or unknown.",
+        "summary": "One live promotion with its full terms; NOT_FOUND when inactive, out of window or unknown.",
         "parameters": [
           {
             "name": "id",
@@ -1291,7 +1261,7 @@
               }
             }
           },
-          "404": {
+          "400": {
             "description": "Not Found",
             "content": {
               "application/problem+json": {
@@ -1322,7 +1292,7 @@
               }
             }
           },
-          "404": {
+          "400": {
             "description": "Not Found",
             "content": {
               "application/problem+json": {
@@ -1392,7 +1362,7 @@
         "tags": [
           "Favourites (player)"
         ],
-        "summary": "♥ a game the skin shows. Idempotent; 404 for a game the skin does not show; 409 past the favourites ceiling.",
+        "summary": "♥ a game the skin shows. Idempotent; NOT_FOUND for a game the skin does not show; 409 past the favourites ceiling.",
         "parameters": [
           {
             "name": "gameId",
@@ -1428,8 +1398,8 @@
               }
             }
           },
-          "404": {
-            "description": "Not Found",
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1438,8 +1408,8 @@
               }
             }
           },
-          "409": {
-            "description": "Conflict",
+          "400": {
+            "description": "Not Found",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1960,7 +1930,7 @@
               }
             }
           },
-          "404": {
+          "400": {
             "description": "Not Found",
             "content": {
               "application/problem+json": {
@@ -2003,16 +1973,6 @@
           },
           "400": {
             "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2084,7 +2044,7 @@
               }
             }
           },
-          "404": {
+          "400": {
             "description": "Not Found",
             "content": {
               "application/problem+json": {
@@ -2214,7 +2174,7 @@
               }
             }
           },
-          "404": {
+          "400": {
             "description": "Not Found",
             "content": {
               "application/problem+json": {
@@ -2317,16 +2277,6 @@
               }
             }
           },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
           "409": {
             "description": "Conflict",
             "content": {
@@ -2339,6 +2289,16 @@
           },
           "502": {
             "description": "Bad Gateway",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not Found",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2501,16 +2461,6 @@
               }
             }
           },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
           "409": {
             "description": "Conflict",
             "content": {
@@ -2653,16 +2603,6 @@
           },
           "400": {
             "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2864,7 +2804,7 @@
               }
             }
           },
-          "404": {
+          "400": {
             "description": "Not Found",
             "content": {
               "application/problem+json": {
@@ -2941,7 +2881,7 @@
               }
             }
           },
-          "404": {
+          "400": {
             "description": "Not Found",
             "content": {
               "application/problem+json": {

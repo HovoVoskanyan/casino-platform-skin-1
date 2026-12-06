@@ -2,7 +2,7 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { renderRoute } from "@/test/route";
-import { server, signedIn } from "@/test/server";
+import { problem, server, signedIn } from "@/test/server";
 import { fakeNotificationsHub } from "@/test/fake-hub";
 import type { PlayerNotice } from "./api";
 
@@ -139,6 +139,16 @@ describe("in-site notifications (P3-30)", () => {
     await waitFor(() => expect(within(drawer).queryByText("Drop me")).toBeNull());
     expect(s.dismissed).toEqual([drop.id]);
     expect(within(drawer).getByText("Keep me")).toBeInTheDocument();
+  });
+
+  it("✕ on a notice already gone (400 NOT_FOUND at the edge) drops it all the same", async () => {
+    const gone = notice({ title: "Already gone", readAt: "2026-09-01T00:00:00Z" });
+    backend([gone]);
+    server.use(signedIn(), http.post("*/api/v1/notifications/:id/dismiss", () => problem(400, "NOT_FOUND")));
+    const { drawer, user } = await openDrawer();
+    await within(drawer).findByText("Already gone");
+    await user.click(within(drawer).getByRole("button", { name: "Dismiss “Already gone”" }));
+    await waitFor(() => expect(within(drawer).queryByText("Already gone")).toBeNull());
   });
 
   it("Load more follows nextCursor", async () => {

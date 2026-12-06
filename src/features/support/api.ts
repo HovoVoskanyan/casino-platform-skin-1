@@ -56,7 +56,8 @@ export async function loadOlder(): Promise<void> {
 const failureOf = (error: unknown): SendFailure => {
   const e = toApiError(error);
   if (e.status === 429 || e.errorCode === "RATE_LIMITED") return "RATE_LIMITED";
-  if (e.status === 404) return "GONE";
+  // A canned question since removed is 400 NOT_FOUND at the edge (owner 2026-12-05), so the code goes before the 400 rule.
+  if (e.errorCode === "NOT_FOUND") return "GONE";
   if (e.status === 400) return "VALIDATION_FAILED";
   return "NETWORK";
 };

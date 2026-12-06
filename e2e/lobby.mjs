@@ -83,7 +83,7 @@ const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } })
 const page = await ctx.newPage();
 const log = [];
 page.on("pageerror", (e) => log.push(`[pageerror] ${e.message.slice(0, 300)}`));
-// Resource errors in the console are expected answers here (the guest's 401 session probe, the hidden game's 404,
+// Resource errors in the console are expected answers here (the guest's 401 session probe, the hidden game's 400 NOT_FOUND,
 // the deliberately stale thumbnail); what fails the walk is a crash in the page or a 5xx from the platform.
 page.on("response", (r) => { if (r.url().includes("/api/") && r.status() >= 500) log.push(`[5xx] ${r.request().method()} ${r.url()} → ${r.status()}`); });
 

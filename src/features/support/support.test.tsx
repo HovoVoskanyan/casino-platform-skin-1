@@ -127,6 +127,24 @@ describe("the support panel (P3-31)", () => {
     expect(within(log).getByText("ChoCho")).toBeInTheDocument();
   });
 
+  it("a canned question removed since the list was read (400 NOT_FOUND at the edge) says it is gone, not that the line was wrong", async () => {
+    let listed = 0;
+    server.use(signedIn(), opened(null, []),
+      http.get("*/api/v1/support/canned", () => {
+        listed++;
+        return HttpResponse.json([{ id: "q-old", question: "Is the old promo on?" }]);
+      }),
+      http.post("*/api/v1/support/messages", () => problem(400, "NOT_FOUND")));
+    const { user, panel } = await openPanel();
+    const chips = await within(panel).findByRole("group", { name: "Quick questions" });
+    await user.click(within(chips).getByRole("button", { name: "Is the old promo on?" }));
+
+    const alert = await within(panel).findByRole("alert");
+    expect(alert).toHaveTextContent("That question is no longer available.");
+    expect(within(alert).getByRole("button", { name: "Dismiss" })).toBeInTheDocument();
+    await waitFor(() => expect(listed).toBe(2)); // the list is re-read
+  });
+
   it("too fast (429) says so gently, and Retry resends the SAME line id", async () => {
     const ids: string[] = [];
     server.use(signedIn(), opened(CONVERSATION, [line("agent", "Hello!")]),

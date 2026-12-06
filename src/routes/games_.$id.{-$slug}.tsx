@@ -26,8 +26,9 @@ export const Route = createFileRoute("/games_/$id/{-$slug}")({
 
 /**
  * Game detail (design: Sweet Bonanza) — art, category, name, provider, about copy, the two play modes, "Before you
- * play". A game this skin does not show (hidden, inactive, another skin's, or a made-up id) is core's 404 and reads
- * as the not-found page for a game, hot games in its place (the server answers it 404 too). The play modes are the
+ * play". A game this skin does not show (hidden, inactive, another skin's, or a made-up id) is core's NOT_FOUND (a 400
+ * at the edge since owner 2026-12-05) and reads as the not-found page for a game, hot games in its place (the page's
+ * own server answers it 404, for crawlers). The play modes are the
  * `PlayPanel` (P3-28): launch, the bonus prompt, and the game container the provider's fragment runs in.
  *
  * The address is `/games/{id}/{slug}` (owner 2026-10-15: the game's name in the URL, for search engines). The id is
@@ -50,7 +51,7 @@ function GamePage() {
 
   const g = game.data;
   const categoryName = g ? categories.find((c) => g.categories.includes(c.code))?.name : undefined;
-  const unavailable = game.error instanceof ApiError && game.error.status === 404;
+  const unavailable = game.error instanceof ApiError && game.error.errorCode === "NOT_FOUND";
   const kind = g ? seoCategory(categories, g.categories) : undefined;
   // An unavailable game's tags are the not-found page's own (as the server's 404 for it).
   useSeo(g ? gameSeo(t, g, kind) : null);
