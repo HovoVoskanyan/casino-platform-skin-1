@@ -18,6 +18,7 @@ import { authDialog } from "@/features/auth/auth-dialog-state";
 import { queryKeys } from "@/lib/queryKeys";
 import { applySiteConfig, siteConfigOptions } from "@/features/site/site-config";
 import { NotFoundPage } from "@/features/not-found/not-found-page";
+import { InstallSteps } from "@/features/install/install-card";
 
 export interface RouterContext {
   queryClient: QueryClient;
@@ -78,6 +79,8 @@ function RootLayout() {
       {/* P3-31: chat's push hub while signed in (replies light the Help dot with the panel closed); the panel for everyone */}
       {state.signedIn ? <SupportConnection /> : null}
       <SupportPanel />
+      {/* the iPhone's add-to-home-screen steps, opened from the Home card or the menu */}
+      <InstallSteps />
       {/* P3-30: the notifications push hub and drawer, signed-in players only */}
       {state.signedIn ? <NotificationsConnection /> : null}
       {state.signedIn ? <NotificationsDrawer /> : null}

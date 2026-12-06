@@ -1355,5 +1355,17 @@
   "wheel.choice.introSingle": "Nasa larong ito ang free spins mo. I-claim ang mga ito kapag nakapaglaro ka na gamit ang totoong pera.",
   "wheel.choice.claim": "I-claim",
   "wheel.pending.title": "Pumili ng laro para sa free spins mo",
-  "wheel.pending.intro": "Napanalunan mo ang mga ito sa Lucky Wheel. Pumili ng laro bago ang deadline para malaro sila."
+  "wheel.pending.intro": "Napanalunan mo ang mga ito sa Lucky Wheel. Pumili ng laro bago ang deadline para malaro sila.",
+  "install.title": "Laro ng ChoCho sa isang tap",
+  "install.body": "Idagdag ang ChoCho sa home screen mo — bubukas ito nang full screen, parang app. Walang app store, walang download.",
+  "install.cta": "Idagdag sa home screen",
+  "install.notNow": "Mamaya na",
+  "install.menu": "Idagdag ang ChoCho sa home screen",
+  "install.done": "Nasa home screen mo na ang ChoCho.",
+  "install.steps.title": "Idagdag ang ChoCho sa Home Screen",
+  "install.steps.intro": "Tatlong tap lang sa browser mo at bubukas ang ChoCho na parang app, diretso mula sa home screen mo.",
+  "install.steps.1": "I-tap ang <b>Share</b> sa toolbar ng browser.",
+  "install.steps.2": "Mag-scroll pababa at i-tap ang <b>Add to Home Screen</b>.",
+  "install.steps.3": "I-tap ang <b>Add</b> — lalabas ang icon ng ChoCho sa home screen mo.",
+  "install.steps.done": "Sige"
 }

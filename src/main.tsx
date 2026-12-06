@@ -4,6 +4,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRouter, RouterProvider } from "@tanstack/react-router";
 import "./styles/globals.css";
 import "./i18n";
+// before the first render: Chrome may offer the install (beforeinstallprompt) before Home is on screen
+import "./features/install/install-state";
 import { routeTree } from "./routeTree.gen";
 import { toApiError } from "./api/problem";
 

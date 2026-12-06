@@ -11,6 +11,8 @@ import { bonusDrawer } from "@/features/bonus/bonus-drawer";
 import { SupportButton, UnreadDot } from "@/features/support/support-button";
 import { useSupportUnread } from "@/features/support/support-store";
 import { NotificationsBell } from "@/features/notifications/notifications-bell";
+import { useInstall } from "@/features/install/install-state";
+import { useStartInstall } from "@/features/install/install-card";
 
 const NAV = [
   { key: "games", to: "/games" },
@@ -31,6 +33,8 @@ export function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
   const unread = useSupportUnread();
   const menuButton = useRef<HTMLButtonElement>(null);
+  const { canInstall } = useInstall();
+  const install = useStartInstall();
   const current = path + (typeof window !== "undefined" ? window.location.search : "");
 
   return (
@@ -91,6 +95,13 @@ export function Header() {
           <SupportButton className="flex h-11 items-center rounded-cc px-3 text-[15px] font-semibold text-cc-text hover:bg-white/[.05]">{t("nav.help")}</SupportButton>
           {signedIn ? (
             <button type="button" onClick={() => { setMenuOpen(false); bonusDrawer.open(menuButton.current); }} className="flex h-11 items-center rounded-cc px-3 text-left text-[15px] font-semibold text-cc-text hover:bg-white/[.05]">{t("nav.myBonuses")}</button>
+          ) : null}
+          {/* owner 2026-12-06: always here while the browser can add the site — the Home card's "Not now" does not hide it */}
+          {canInstall ? (
+            <button type="button" onClick={() => { setMenuOpen(false); void install.start(); }} className="flex h-11 items-center gap-2 rounded-cc px-3 text-left text-[15px] font-semibold text-[#ffd98a] hover:bg-white/[.05]">
+              <img src="/icon-192.png" alt="" width={22} height={22} className="h-[22px] w-[22px] rounded-[6px]" />
+              {t("install.menu")}
+            </button>
           ) : null}
           <LanguageSelect className="mt-1 justify-between px-3" />
         </nav>

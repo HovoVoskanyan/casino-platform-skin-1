@@ -1355,5 +1355,17 @@
   "wheel.choice.introSingle": "Your free spins are on this game. Claim them once you’ve played a game for real money.",
   "wheel.choice.claim": "Claim",
   "wheel.pending.title": "Choose a game for your free spins",
-  "wheel.pending.intro": "You won these on the Lucky Wheel. Pick a game before the deadline to play them."
+  "wheel.pending.intro": "You won these on the Lucky Wheel. Pick a game before the deadline to play them.",
+  "install.title": "Play ChoCho in one tap",
+  "install.body": "Add ChoCho to your home screen — it opens full screen, like an app. No app store, no download.",
+  "install.cta": "Add to home screen",
+  "install.notNow": "Not now",
+  "install.menu": "Add ChoCho to home screen",
+  "install.done": "ChoCho is on your home screen.",
+  "install.steps.title": "Add ChoCho to your Home Screen",
+  "install.steps.intro": "Three taps in your browser and ChoCho opens like an app, right from your home screen.",
+  "install.steps.1": "Tap <b>Share</b> in the browser’s toolbar.",
+  "install.steps.2": "Scroll down and tap <b>Add to Home Screen</b>.",
+  "install.steps.3": "Tap <b>Add</b> — the ChoCho icon lands on your home screen.",
+  "install.steps.done": "Got it"
 }
