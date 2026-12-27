@@ -8,6 +8,11 @@ import "./i18n";
 import "./features/install/install-state";
 import { routeTree } from "./routeTree.gen";
 import { toApiError } from "./api/problem";
+import { captureAttribution } from "./features/auth/attribution";
+
+// Before the router exists: a route may rewrite its own search (the wheel keeps only `intent`), and what a campaign
+// link carried must be read from the address the visitor actually arrived on.
+captureAttribution();
 
 const queryClient = new QueryClient({
   defaultOptions: {

@@ -11,7 +11,6 @@ import { Field, Input } from "@/components/ui/input";
 import { Notice } from "@/components/ui/notice";
 import { cn } from "@/lib/utils";
 import { authDialog, useAuthDialog, type AuthMode } from "./auth-dialog-state";
-import { readAttribution } from "./attribution";
 import { TelegramButton } from "./telegram-button";
 import { toLogin, type Contact } from "./phone";
 import { useForgotPassword, useGoogleSignIn, useResetPassword, useSignIn, useSignUp } from "./session";
@@ -195,9 +194,8 @@ function AuthDialogContent({ initialMode }: { initialMode: AuthMode }) {
               fieldError={fieldError}
               onSubmit={async (values) => {
                 setFormError(null);
-                const attribution = readAttribution();
                 try {
-                  await signUp.mutateAsync({ ...byContact(values.login), password: values.password, ageConfirmed: values.consent, affiliate: attribution.affiliate, source: attribution.source });
+                  await signUp.mutateAsync({ ...byContact(values.login), password: values.password, ageConfirmed: values.consent });
                   // The email welcome points at the inbox; a phone sign-up has nothing to confirm.
                   await finish(t(contact === "phone" ? "auth.registeredPhone" : "auth.registered"));
                 } catch (e) {

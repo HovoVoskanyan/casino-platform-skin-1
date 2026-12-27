@@ -4,6 +4,7 @@ import { api, refreshSession, SESSION_PROBE_HEADER, setSessionLostHandler } from
 import { toApiError, type ApiError } from "@/api/problem";
 import { queryKeys } from "@/lib/queryKeys";
 import type { components } from "@/api/schema";
+import { attributionHeaders } from "./attribution";
 
 /**
  * Who is signed in, as far as the skin can know. Identity has no player "me" endpoint yet (recorded on P3-24), so
@@ -63,9 +64,6 @@ export interface SignUpInput {
   phone?: string | null;
   password: string;
   ageConfirmed: boolean;
-  /** Affiliate attribution captured from the landing URL (P3-16): forwarded as identity's `externaldatakey` header. */
-  affiliate?: string | null;
-  source?: string | null;
 }
 
 /** Where identity's confirmation mail sends the player back: this skin's /verify-email, which reads ?email=&token=. */
@@ -75,9 +73,6 @@ export function useSignUp() {
   const qc = useQueryClient();
   return useMutation<CookieSession, ApiError, SignUpInput>({
     mutationFn: async (input) => {
-      const headers: Record<string, string> = {};
-      if (input.affiliate) headers.externaldatakey = input.affiliate;
-      if (input.source) headers["X-Source"] = input.source;
       const { data } = await api.POST("/api/id/auth/signup", {
         body: {
           email: input.email ?? null,
@@ -88,7 +83,8 @@ export function useSignUp() {
           verifyUrl: input.email ? verifyUrl() : null,
           ageConfirmed: input.ageConfirmed,
         },
-        headers,
+        // What the landing URL carried (partner code, source, the ad network's click id): identity stamps it once.
+        headers: attributionHeaders(),
       });
       return data!;
     },
@@ -199,7 +195,7 @@ export function useGoogleSignIn() {
   return useMutation<string, ApiError, { returnTo?: string | null }>({
     mutationFn: async ({ returnTo }) => {
       const callbackUrl = `${window.location.origin}/auth/callback${returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : ""}`;
-      const { data } = await api.GET("/api/id/auth/google", { params: { query: { callbackUrl } } });
+      const { data } = await api.GET("/api/id/auth/google", { params: { query: { callbackUrl } }, headers: attributionHeaders() });
       const url = (data as unknown as { url?: string } | undefined)?.url;
       if (!url) throw toApiError(new Error("Google sign-in did not answer with a URL."));
       return url;
@@ -213,7 +209,7 @@ export type TelegramUser = components["schemas"]["TelegramAuthRequest"];
 export function useTelegramSignIn() {
   const qc = useQueryClient();
   return useMutation<CookieSession, ApiError, TelegramUser>({
-    mutationFn: async (user) => (await api.POST("/api/id/auth/telegram", { body: user })).data!,
+    mutationFn: async (user) => (await api.POST("/api/id/auth/telegram", { body: user, headers: attributionHeaders() })).data!,
     onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.session.all }),
   });
 }

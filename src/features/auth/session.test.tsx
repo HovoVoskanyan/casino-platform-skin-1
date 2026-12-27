@@ -1,7 +1,11 @@
 import { http, HttpResponse } from "msw";
 import { QueryClient } from "@tanstack/react-query";
 import { server, SESSIONS } from "@/test/server";
-import { sessionQueryOptions } from "./session";
+import { renderHook, waitFor } from "@testing-library/react";
+import { createElement, type ReactNode } from "react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { cookieSession } from "@/test/server";
+import { sessionQueryOptions, useTelegramSignIn } from "./session";
 
 const fetchState = () => new QueryClient({ defaultOptions: { queries: { retry: false } } }).fetchQuery(sessionQueryOptions());
 
@@ -31,5 +35,29 @@ describe("the session probe", () => {
     await expect(fetchState()).resolves.toEqual({ signedIn: false, degraded: true });
     server.use(http.get("*/api/id/sessions", () => HttpResponse.json({ status: 400, errorCode: "UNKNOWN_HOST" }, { status: 400 })));
     await expect(fetchState()).resolves.toEqual({ signedIn: false, degraded: true });
+  });
+});
+
+describe("Telegram sign-in", () => {
+  afterEach(() => sessionStorage.clear());
+
+  it("carries the attribution the landing URL left, so an account made by Telegram keeps its campaign", async () => {
+    sessionStorage.setItem("chocho.attribution", JSON.stringify({ affiliate: "aff-42", source: "promo", subId: "abc123" }));
+    let seen: { body: unknown; headers: Record<string, string> } | null = null;
+    server.use(http.post("*/api/id/auth/telegram", async ({ request }) => {
+      seen = { body: await request.json(), headers: Object.fromEntries(request.headers.entries()) };
+      return cookieSession();
+    }));
+    const qc = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client: qc }, children);
+    const { result } = renderHook(() => useTelegramSignIn(), { wrapper });
+
+    result.current.mutate({ id: 7, first_name: "A", auth_date: 1, hash: "h" } as never);
+
+    await waitFor(() => expect(seen).not.toBeNull());
+    expect(seen!.headers.externaldatakey).toBe("aff-42");
+    expect(seen!.headers["x-source"]).toBe("promo");
+    expect(seen!.headers["x-attribution-subid"]).toBe("abc123");
+    expect(JSON.stringify(seen!.body)).not.toContain("abc123");
   });
 });

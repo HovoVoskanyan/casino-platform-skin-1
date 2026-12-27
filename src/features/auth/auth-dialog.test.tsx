@@ -69,7 +69,7 @@ describe("the shared auth dialog", () => {
 
   it("registers with the consent box ticked, this skin's verify URL, and the captured attribution", async () => {
     const user = userEvent.setup();
-    sessionStorage.setItem("chocho.attribution", JSON.stringify({ affiliate: "aff-42", source: "promo" }));
+    sessionStorage.setItem("chocho.attribution", JSON.stringify({ affiliate: "aff-42", source: "promo", subId: "abc123" }));
     let seen: { body: unknown; headers: Record<string, string> } | null = null;
     server.use(http.post("*/api/id/auth/signup", async ({ request }) => {
       seen = { body: await request.json(), headers: Object.fromEntries(request.headers.entries()) };
@@ -94,6 +94,29 @@ describe("the shared auth dialog", () => {
     expect(seen!.body).toMatchObject({ email: "new@example.test", phone: null, username: null, ageConfirmed: true, verifyUrl: expect.stringMatching(/\/verify-email$/) });
     expect(seen!.headers.externaldatakey).toBe("aff-42");
     expect(seen!.headers["x-source"]).toBe("promo");
+    expect(seen!.headers["x-attribution-subid"]).toBe("abc123");
+  });
+
+  it("Google's first leg carries the captured attribution, and the click id is in no address", async () => {
+    const user = userEvent.setup();
+    sessionStorage.setItem("chocho.attribution", JSON.stringify({ affiliate: "aff-42", source: "promo", subId: "abc123" }));
+    let seen: { url: string; headers: Record<string, string> } | null = null;
+    server.use(http.get("*/api/id/auth/google", ({ request }) => {
+      seen = { url: request.url, headers: Object.fromEntries(request.headers.entries()) };
+      return problem(503, "UPSTREAM_UNAVAILABLE"); // no navigation in the test: the first leg is what is checked
+    }));
+    renderWithProviders(<AuthDialog />);
+    authDialog.open("register", "/lucky-wheel");
+    await screen.findByRole("dialog");
+
+    await user.click(screen.getByRole("button", { name: /Google/ }));
+
+    await waitFor(() => expect(seen).not.toBeNull());
+    expect(seen!.headers.externaldatakey).toBe("aff-42");
+    expect(seen!.headers["x-source"]).toBe("promo");
+    expect(seen!.headers["x-attribution-subid"]).toBe("abc123");
+    expect(seen!.url).not.toContain("abc123");
+    expect(seen!.url).not.toContain("aff-42");
   });
 
   it("the reset flow asks for the email, then the code and a new password", async () => {
