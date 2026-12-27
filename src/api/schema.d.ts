@@ -2646,7 +2646,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The skin's wheel for the caller: slices, state (ready / spun today / closed / sign in …), the countdown target, and today's spin when used. */
+        /** The skin's wheel for the caller: slices, state (ready / spun today / closed / sign in / guestReady …), the countdown target, today's spin when used, and the caller's guest spin. */
         get: {
             parameters: {
                 query?: never;
@@ -2742,7 +2742,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** A guest's spin (anonymous; a server cookie identifies the browser). A prize is held (outcome = held, claimBy = 24 h) until a NEW account claims it; no prize is final. The same requestId answers the same spin (replayed = true). 409 WHEEL_NOT_AVAILABLE; 409 WHEEL_GUEST_LIMIT (sign in to spin). */
+        /** A visitor's spin (2026-12-27): one per browser per wheel day, capped per client IP. A win is held (outcome = held) for 24 hours for an account registered after it; the same requestId, or the same browser and day, answers the same spin. 409 WHEEL_GUEST_LIMIT: guest spins are off or this network's spins are used — sign in instead. */
         post: {
             parameters: {
                 query?: never;
@@ -2750,9 +2750,9 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            requestBody: {
+            requestBody?: {
                 content: {
-                    "application/json": components["schemas"]["GuestSpinWheelRequest"];
+                    "application/json": null | components["schemas"]["SpinWheelRequest"];
                 };
             };
             responses: {
@@ -2763,15 +2763,6 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["WheelSpinResponse"];
-                    };
-                };
-                /** @description Bad Request */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
                     };
                 };
                 /** @description Conflict */
@@ -2800,7 +2791,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Binds the browser's held guest prize to the signed-in NEW account: awaitingVerification until the account has a verified email, else credited (granted / awaitingGame / pending). 404 WHEEL_GUEST_NOTHING_HELD; 409 WHEEL_GUEST_NOT_NEW_ACCOUNT, WHEEL_GUEST_EXPIRED, WHEEL_GUEST_ALREADY_CLAIMED. */
+        /** Bind the prize this browser holds to the calling account (new accounts only). Answers awaitingVerification until the account's email is verified — then it is credited without another call — or the credited outcome at once. Idempotent per account. 404 WHEEL_GUEST_NOTHING_HELD; 409 WHEEL_GUEST_NOT_NEW_ACCOUNT, WHEEL_GUEST_EXPIRED, WHEEL_GUEST_ALREADY_CLAIMED. */
         post: {
             parameters: {
                 query?: never;
@@ -2819,17 +2810,8 @@ export interface paths {
                         "application/json": components["schemas"]["WheelSpinResponse"];
                     };
                 };
-                /** @description Forbidden */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
                 /** @description Not Found */
-                404: {
+                400: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -4067,10 +4049,7 @@ export interface components {
             requestId: null | string;
         };
         /** @enum {unknown} */
-        WheelSpinSource: "daily" | "granted";
-        GuestSpinWheelRequest: {
-            requestId: string;
-        };
+        WheelSpinSource: "daily" | "granted" | "guest";
     };
     responses: never;
     parameters: never;

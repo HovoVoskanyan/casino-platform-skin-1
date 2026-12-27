@@ -2323,7 +2323,7 @@
         "tags": [
           "Lucky Wheel (player)"
         ],
-        "summary": "The skin's wheel for the caller: slices, state (ready / spun today / closed / sign in …), the countdown target, and today's spin when used.",
+        "summary": "The skin's wheel for the caller: slices, state (ready / spun today / closed / sign in / guestReady …), the countdown target, today's spin when used, and the caller's guest spin.",
         "responses": {
           "200": {
             "description": "OK",
@@ -2408,16 +2408,22 @@
         "tags": [
           "Lucky Wheel (player)"
         ],
-        "summary": "A guest's spin (anonymous; a server cookie identifies the browser). A prize is held (outcome = held, claimBy = 24 h) until a NEW account claims it; no prize is final. The same requestId answers the same spin (replayed = true). 409 WHEEL_NOT_AVAILABLE; 409 WHEEL_GUEST_LIMIT (sign in to spin).",
+        "summary": "A visitor's spin (2026-12-27): one per browser per wheel day, capped per client IP. A win is held (outcome = held) for 24 hours for an account registered after it; the same requestId, or the same browser and day, answers the same spin. 409 WHEEL_GUEST_LIMIT: guest spins are off or this network's spins are used — sign in instead.",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/GuestSpinWheelRequest"
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SpinWheelRequest"
+                  }
+                ]
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -2426,16 +2432,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/WheelSpinResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -2459,7 +2455,7 @@
         "tags": [
           "Lucky Wheel (player)"
         ],
-        "summary": "Binds the browser's held guest prize to the signed-in NEW account: awaitingVerification until the account has a verified email, else credited (granted / awaitingGame / pending). 404 WHEEL_GUEST_NOTHING_HELD; 409 WHEEL_GUEST_NOT_NEW_ACCOUNT, WHEEL_GUEST_EXPIRED, WHEEL_GUEST_ALREADY_CLAIMED.",
+        "summary": "Bind the prize this browser holds to the calling account (new accounts only). Answers awaitingVerification until the account's email is verified — then it is credited without another call — or the credited outcome at once. Idempotent per account. 404 WHEEL_GUEST_NOTHING_HELD; 409 WHEEL_GUEST_NOT_NEW_ACCOUNT, WHEEL_GUEST_EXPIRED, WHEEL_GUEST_ALREADY_CLAIMED.",
         "responses": {
           "200": {
             "description": "OK",
@@ -2471,17 +2467,7 @@
               }
             }
           },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
+          "400": {
             "description": "Not Found",
             "content": {
               "application/problem+json": {
@@ -5893,19 +5879,9 @@
       "WheelSpinSource": {
         "enum": [
           "daily",
-          "granted"
+          "granted",
+          "guest"
         ]
-      },
-      "GuestSpinWheelRequest": {
-        "required": [
-          "requestId"
-        ],
-        "type": "object",
-        "properties": {
-          "requestId": {
-            "type": "string"
-          }
-        }
       }
     },
     "securitySchemes": {

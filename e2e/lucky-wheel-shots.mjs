@@ -35,7 +35,7 @@ const spinOf = (position, over = {}) => {
     freeSpinGameIds: [], chosenGameId: null, chooseBy: null, source: "daily", claimBy: null, guest: false, ...over,
   };
 };
-const held = (over = {}) => spinOf(5, { outcome: "held", guest: true, claimBy: new Date(Date.now() + 24 * HOUR).toISOString(), ...over });
+const held = (over = {}) => spinOf(5, { outcome: "held", source: "guest", guest: true, claimBy: new Date(Date.now() + 24 * HOUR).toISOString(), ...over });
 
 const SESSIONS = [{ id: "01a07d30-b75c-76a4-8715-75a2ab47e4b9", ipAddress: "203.0.113.5", userAgent: "Mozilla/5.0 (iPhone)", createdAt: "2026-12-27T10:00:00Z", lastSeenAt: "2026-12-27T10:05:00Z", current: true }];
 const ACCOUNT = { playerId: "01a07d30-b75c-76a4-8715-75a2ab47e4c0", username: "juan", email: "juan@example.test", emailVerified: true, pendingEmail: null, phone: null, phoneVerified: false, pendingPhone: null, hasPassword: true, totpEnabled: false, linkedProviders: [], ageConfirmed: true, createdAt: "2026-12-27T09:00:00Z" };
@@ -50,7 +50,7 @@ const STATES = [
   } },
   { name: "finish-my-claim", wheel: () => wheel("signInRequired", { guestSpin: held({ replayed: true }) }) },
   { name: "awaiting-verification", signedIn: true, account: { ...ACCOUNT, emailVerified: false }, wheel: () => wheel("ready", { guestSpin: held({ outcome: "awaitingVerification" }) }), waitFor: "wheel-verify" },
-  { name: "no-prize", wheel: () => wheel("signInRequired", { guestSpin: spinOf(2, { outcome: "noPrize", guest: true }) }) },
+  { name: "no-prize", wheel: () => wheel("signInRequired", { guestSpin: spinOf(2, { outcome: "noPrize", source: "guest", guest: true }) }) },
   { name: "sign-in-first", wheel: () => wheel("signInRequired", { guestSpinsEnabled: false }) },
   { name: "signed-in-ready", signedIn: true, wheel: () => wheel("ready") },
 ];

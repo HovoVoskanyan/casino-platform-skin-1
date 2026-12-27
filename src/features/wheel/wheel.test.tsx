@@ -7,7 +7,6 @@ import { authDialog } from "@/features/auth/auth-dialog-state";
 import { queryKeys } from "@/lib/queryKeys";
 import { game } from "@/test/lobby-fixtures";
 import { installStore } from "@/features/install/install-state";
-import { guestHold } from "./guest-hold";
 import { segmentAtPointer } from "./geometry";
 
 /** The wheel as bonus answers it: four slices clockwise from the pointer. */
@@ -64,7 +63,7 @@ const spinButton = () => screen.getByTestId("wheel-spin");
 const wheelTap = () => screen.getByTestId("wheel-tap");
 const CLAIM_BY = "2026-12-28T07:04:00Z"; // 3:04 PM in Manila
 /** A guest's prize, held for a new account: ₱500 bonus unless told otherwise. */
-const heldSpin = (position = 3, over: Record<string, unknown> = {}) => spinOf(position, { outcome: "held", guest: true, claimBy: CLAIM_BY, ...over });
+const heldSpin = (position = 3, over: Record<string, unknown> = {}) => spinOf(position, { outcome: "held", source: "guest", guest: true, claimBy: CLAIM_BY, ...over });
 
 /** The bottom nav's links (the header's nav is "Primary" too, but carries no Wallet). */
 const bottomNav = () => screen.getAllByRole("navigation", { name: "Primary" }).find((nav) => within(nav).queryByRole("link", { name: "Wallet" }))!;
@@ -401,7 +400,7 @@ describe("a guest may spin; a prize is held for a new account (owner 2026-12-27)
     expect(card).toHaveTextContent("Members get their own daily spin. A prize won as a guest can’t be moved to an existing account.");
     expect(screen.queryByRole("dialog")).toBeNull(); // the celebration is not replayed
     expect(screen.queryByTestId("wheel-spin")).toBeNull();
-    expect(guestHold.has(Date.parse(CLAIM_BY) - HOUR)).toBe(true); // remembered for the sign-in that follows
+    expect(Object.keys(localStorage).filter((k) => k.includes("wheel"))).toEqual([]); // the prize lives on the server; the browser remembers none of it
 
     await user.click(within(card).getByRole("button", { name: "Already a member? Sign in" }));
     expect(authDialog.get()).toMatchObject({ mode: "signin", returnTo: "/lucky-wheel" });
@@ -432,7 +431,6 @@ describe("a guest may spin; a prize is held for a new account (owner 2026-12-27)
     expect(within(screen.getByRole("main")).queryByRole("button", { name: /Register/ })).toBeNull(); // the header's own stays
     expect(screen.queryByTestId("wheel-finish-claim")).toBeNull();
     expect(authDialog.get().mode).toBeNull();
-    expect(guestHold.has(Date.now())).toBe(false);
   });
 
   it("409 WHEEL_GUEST_LIMIT falls back to Sign in to spin, with the wheel read again", async () => {
@@ -469,25 +467,28 @@ describe("a guest may spin; a prize is held for a new account (owner 2026-12-27)
 });
 
 describe("after signing in with a held prize, the claim is asked once and its answer shown", () => {
-  /** A player who has just signed in, in a browser that holds a guest prize (the wheel read may or may not carry it). */
-  function claimWith(answer: () => Response | Promise<Response>, over: { account?: object; wheelAfter?: () => object; onWheel?: boolean } = {}) {
+  /**
+   * A player who has just signed in, in a browser whose cookie holds a guest prize: the signed-in wheel read carries it,
+   * still `held`, as the cue to claim. `keeps`: the server goes on showing it after its answer (a refused account does
+   * not take the prize off the cookie).
+   */
+  function claimWith(answer: () => Response | Promise<Response>, over: { account?: object; wheelAfter?: () => object; keeps?: boolean } = {}) {
     const claims = vi.fn();
     let claimed = false;
-    if (over.onWheel === false) guestHold.remember(heldSpin(3));
     server.use(signedIn(), gameReads(),
       http.get("*/api/id/auth/account", () => HttpResponse.json({ ...ACCOUNT, ...over.account })),
-      http.get("*/api/bonus/wheel", () => HttpResponse.json(claimed && over.wheelAfter ? over.wheelAfter() : wheel("ready", { guestSpin: over.onWheel === false || claimed ? null : heldSpin(3) }))),
+      http.get("*/api/bonus/wheel", () => HttpResponse.json(claimed && over.wheelAfter ? over.wheelAfter() : wheel("ready", { guestSpin: claimed && !over.keeps ? null : heldSpin(3) }))),
       http.post("*/api/bonus/wheel/guest-spin/claim", async () => {
         claims();
         const response = await answer();
-        claimed = response.status < 500; // an answer, yes or no, settles the hold
+        claimed = response.status !== 502; // an answer, yes or no, settles the hold
         return response;
       }),
     );
     return claims;
   }
 
-  it("a verified new account is credited: “Reward claimed!”, the bonus money and My bonuses — and the hold is forgotten", async () => {
+  it("a verified new account is credited: “Reward claimed!”, the bonus money and My bonuses", async () => {
     const claims = claimWith(() => HttpResponse.json(heldSpin(3, { outcome: "granted" })));
     renderRoute("/lucky-wheel");
 
@@ -498,15 +499,23 @@ describe("after signing in with a held prize, the claim is asked once and its an
     expect(screen.queryByTestId("wheel-choice")).toBeNull(); // bonus money has no game to pick
     // the player's own daily spin is still theirs
     expect(await screen.findByRole("button", { name: "Spin for free" })).toBeEnabled();
-    await waitFor(() => expect(guestHold.has(Date.now())).toBe(false));
     expect(claims).toHaveBeenCalledOnce();
+    expect(Object.keys(localStorage).filter((k) => k.includes("wheel"))).toEqual([]);
   });
 
-  it("a hold only this browser remembers (the wheel read does not carry it) is still asked about, once", async () => {
-    const claims = claimWith(() => HttpResponse.json(heldSpin(3, { outcome: "granted" })), { onWheel: false });
+  it("a claimed prize whose credit is still in flight (bound, pending, from an earlier wheel day) is shown from the wheel read — and not claimed again", async () => {
+    const claims = vi.fn();
+    server.use(signedIn(),
+      http.get("*/api/bonus/wheel", () => HttpResponse.json(wheel("ready", { guestSpin: heldSpin(3, { outcome: "pending", source: "guest", spinDay: "2026-12-26" }) }))),
+      http.post("*/api/bonus/wheel/guest-spin/claim", () => { claims(); return problem(409, "WHEEL_GUEST_ALREADY_CLAIMED"); }),
+    );
     renderRoute("/lucky-wheel");
-    expect(await screen.findByTestId("wheel-claimed")).toBeInTheDocument();
-    expect(claims).toHaveBeenCalledOnce();
+    const result = await screen.findByTestId("wheel-result");
+    expect(within(result).getByRole("heading", { name: "You won ₱500 bonus!" })).toBeInTheDocument();
+    expect(screen.queryByTestId("wheel-claimed")).toBeNull(); // not credited yet
+    expect(screen.getByRole("button", { name: "Spin for free" })).toBeEnabled(); // today's own spin is still theirs
+    await new Promise((r) => setTimeout(r, 30));
+    expect(claims).not.toHaveBeenCalled();
   });
 
   it("free spins on several games go on to the existing game choice", async () => {
@@ -579,15 +588,35 @@ describe("after signing in with a held prize, the claim is asked once and its an
     expect(claims).not.toHaveBeenCalled(); // a prize already bound is not claimed again
   });
 
+  it("the credit comes from the server, not this browser's token: coming back to the tab reads the wheel again and the prize is there", async () => {
+    let verified = false;
+    const bound = () => heldSpin(3, { outcome: "awaitingVerification" });
+    server.use(signedIn(),
+      http.get("*/api/id/auth/account", () => HttpResponse.json({ ...ACCOUNT, emailVerified: false })), // the old token's word
+      http.get("*/api/bonus/wheel", () => HttpResponse.json(verified
+        ? wheel("spunToday", { todaySpin: heldSpin(3, { outcome: "granted", source: "guest" }) })
+        : wheel("ready", { guestSpin: bound() }))),
+    );
+    renderRoute("/lucky-wheel");
+    await screen.findByTestId("wheel-verify");
+
+    verified = true; // confirmed in the other tab
+    act(() => { window.dispatchEvent(new Event("focus")); });
+
+    expect(await screen.findByTestId("wheel-claimed")).toHaveTextContent("Reward claimed!");
+    expect(screen.queryByTestId("wheel-verify")).toBeNull();
+  });
+
   it("not a new account (409): explains, and the player's own daily spin is right there", async () => {
-    const claims = claimWith(() => problem(409, "WHEEL_GUEST_NOT_NEW_ACCOUNT"));
+    // the cookie still holds the prize, so the wheel goes on showing it `held`: it is not asked about again
+    const claims = claimWith(() => problem(409, "WHEEL_GUEST_NOT_NEW_ACCOUNT"), { keeps: true });
     renderRoute("/lucky-wheel");
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Prizes from guest spins are for new accounts only, so this one couldn’t be added to your account. Your own daily spin is right here.");
     expect(await screen.findByRole("button", { name: "Spin for free" })).toBeEnabled();
     expect(screen.queryByTestId("wheel-result")).toBeNull();
     expect(screen.queryByTestId("wheel-finish-claim")).toBeNull();
-    expect(guestHold.has(Date.now())).toBe(false);
+    await new Promise((r) => setTimeout(r, 30));
     expect(claims).toHaveBeenCalledOnce();
   });
 
@@ -608,12 +637,19 @@ describe("after signing in with a held prize, the claim is asked once and its an
     expect(within(alert).getByRole("link", { name: "View my bonuses" })).toHaveAttribute("href", "/account?tab=bonuses");
   });
 
-  it("nothing held (404): nothing is said, and the remembered hold is dropped", async () => {
-    const claims = claimWith(() => problem(404, "WHEEL_GUEST_NOTHING_HELD"), { onWheel: false });
+  it("nothing held — the gateway sends the service's 404 as HTTP 400, the code says which: nothing is said", async () => {
+    const claims = claimWith(() => problem(400, "WHEEL_GUEST_NOTHING_HELD"));
     renderRoute("/lucky-wheel");
-    await screen.findByRole("button", { name: "Spin for free" });
     await waitFor(() => expect(claims).toHaveBeenCalledOnce());
-    await waitFor(() => expect(guestHold.has(Date.now())).toBe(false));
+    expect(await screen.findByRole("button", { name: "Spin for free" })).toBeEnabled();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByTestId("wheel-unconfirmed")).toBeNull();
+  });
+
+  it("the answer is read by its errorCode, never its status: an error with no code is no answer, whatever the status", async () => {
+    claimWith(() => HttpResponse.json({ status: 409, detail: "?" }, { status: 409, headers: { "content-type": "application/problem+json" } }));
+    renderRoute("/lucky-wheel");
+    expect(await screen.findByTestId("wheel-unconfirmed")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
@@ -639,7 +675,7 @@ describe("after signing in with a held prize, the claim is asked once and its an
     const claims = vi.fn();
     server.use(signedIn(),
       http.get("*/api/bonus/wheel", () => HttpResponse.json(wheel("ready"))),
-      http.post("*/api/bonus/wheel/guest-spin/claim", () => { claims(); return problem(404, "WHEEL_GUEST_NOTHING_HELD"); }),
+      http.post("*/api/bonus/wheel/guest-spin/claim", () => { claims(); return problem(400, "WHEEL_GUEST_NOTHING_HELD"); }),
     );
     renderRoute("/lucky-wheel");
     await screen.findByRole("button", { name: "Spin for free" });
@@ -655,8 +691,10 @@ describe("after signing in with a held prize, the claim is asked once and its an
     server.use(
       http.get("*/api/id/sessions", () => (player ? HttpResponse.json(SESSIONS) : problem(401, "UNAUTHORIZED"))),
       http.post("*/api/id/auth/signin", () => { player = true; return cookieSession(); }),
-      // the signed-in read does not carry the unbound hold: the browser's memory of it is what asks
-      http.get("*/api/bonus/wheel", () => HttpResponse.json(player ? wheel(claimed ? "spunToday" : "ready") : wheel("signInRequired", { guestSpin: heldSpin(3, { replayed: true }) }))),
+      // the signed-in read carries the cookie's unbound prize, still held: that is what asks
+      http.get("*/api/bonus/wheel", () => HttpResponse.json(player
+        ? (claimed ? wheel("spunToday") : wheel("ready", { guestSpin: heldSpin(3, { replayed: true }) }))
+        : wheel("signInRequired", { guestSpin: heldSpin(3, { replayed: true }) }))),
       http.post("*/api/bonus/wheel/guest-spin/claim", () => { claims(); claimed = true; return HttpResponse.json(heldSpin(3, { outcome: "granted" })); }),
     );
     renderRoute("/lucky-wheel");

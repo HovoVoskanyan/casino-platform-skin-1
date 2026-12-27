@@ -1,3 +1,4 @@
+import { useCallback } from "react";
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import type { ApiError } from "@/api/problem";
@@ -143,5 +144,5 @@ export function spinGameId(spin: Pick<WheelSpin, "chosenGameId" | "freeSpinGameI
 /** Re-read the wheel (after a spin has landed, a refusal, or a countdown reaching zero). */
 export function useRefreshWheel() {
   const qc = useQueryClient();
-  return () => qc.invalidateQueries({ queryKey: queryKeys.session.wheel() });
+  return useCallback(() => qc.invalidateQueries({ queryKey: queryKeys.session.wheel() }), [qc]);
 }

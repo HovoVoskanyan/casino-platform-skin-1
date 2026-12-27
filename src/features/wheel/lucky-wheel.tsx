@@ -17,7 +17,7 @@ import { formatCountdown, useCountdown } from "./countdown";
 import { formatInstant, indexOfSpin, prizeText, resultCopy, zoneCity, type ResultCopy } from "./copy";
 import { ChoiceCard, PendingChoices, PlayNow } from "./game-choice";
 import { ClaimExpired, FinishClaim, PrizeSheet, Unconfirmed, VerifyEmail } from "./guest-claim";
-import { guestHold, pendingSpin } from "./guest-hold";
+import { pendingSpin } from "./pending-spin";
 import { InstallBlock, InstallLink } from "./install-entry";
 import { GOLD_CTA, QUIET_LINK, SPIN_CTA, SPIN_CTA_OFF, TEXT_LINK } from "./styles";
 import { useWheelMotion } from "./use-wheel-motion";
@@ -148,6 +148,14 @@ type ButtonKind = "spin" | "signIn" | "spinning" | "spun" | "closed" | "locked";
 /** A one-line notice under the button. */
 type Flash = "notAvailable" | "generic" | "guestLimit" | "noSpin" | "notNew" | "alreadyClaimed" | "claimFailed" | "credited" | null;
 
+/**
+ * How a failed call is read — by `errorCode` only, never by status (the gateway rewrites a service's 404 to 400 and
+ * keeps the code). No code, a network failure or the edge's "upstream unavailable" is NO ANSWER: the request may have
+ * happened. A dead session is neither a refusal nor a lost answer. Every other code is the server's named refusal.
+ */
+const NO_ANSWER = new Set(["NETWORK", "UNKNOWN", "UPSTREAM_UNAVAILABLE"]);
+const SESSION_GONE = new Set(["UNAUTHORIZED", "SESSION_NOT_LIVE", "REFRESH_TOKEN_INVALID"]);
+
 /** A guest's prize on its way to an account: held, waiting for a confirmed email, or timed out. */
 const inClaim = (s: WheelSpin | null | undefined): boolean => !!s && (s.outcome === "held" || s.outcome === "awaitingVerification" || s.outcome === "expired");
 
@@ -244,15 +252,18 @@ function WheelPlay({ data, title, intent }: { data: Wheel; title: string; intent
   const held = claimSpin?.outcome === "held";
   // A guest's miss today: shown until they may spin again.
   const guestMiss = !signedIn && gs?.outcome === "noPrize" && !canSpin ? gs : null;
+  // A player's claimed guest prize on its way to being credited (bound, email verified, credit in flight): from any
+  // wheel day, so it may not be today's spin.
+  const bound = signedIn && gs && !inClaim(gs) && gs.outcome !== "noPrize" ? gs : null;
   // this visit's spin, until the wheel re-read has it too (then bonus's latest word on it: e.g. credited on a game)
   const fresh = result && !inClaim(result) ? result : null;
-  const settled = today ?? guestMiss;
+  const settled = today ?? guestMiss ?? bound;
   const shown = fresh && settled?.spinId !== fresh.spinId ? fresh : settled;
   const extra = data.extraSpins;
 
   // Where the wheel rests when nothing is spinning: on the latest slice (a reload after a spin), else on slice 0.
   // Never under a spin in flight, and never back onto a slice it has just animated to (the refetch after a spin).
-  const anchor = today ?? guestMiss ?? (inClaim(gs) ? gs : null);
+  const anchor = today ?? guestMiss ?? bound ?? (inClaim(gs) ? gs : null);
   useLayoutEffect(() => {
     if (busy.current || n === 0) return;
     if (anchor ? landed.current === anchor.spinId && placedFor.current === n : placedFor.current === n) return;
@@ -273,15 +284,6 @@ function WheelPlay({ data, title, intent }: { data: Wheel; title: string; intent
     void refresh();
   });
 
-  // A guest's held prize is remembered in this browser, so the first sign-in after it asks for it (guest-hold.ts).
-  // A wheel read with no guest spin proves nothing (it may be the signed-in read racing the session): only a guest
-  // spin that is plainly not held lets go of it.
-  useEffect(() => {
-    if (signedIn || !gs) return;
-    if (gs.outcome === "held") guestHold.remember(gs);
-    else guestHold.forget();
-  }, [signedIn, gs]);
-
   /**
    * Bind the browser's held prize to the account that has just signed in — asked ONCE per sign-in. The server
    * decides: credited, waiting for a confirmed email, not a new account, expired, already claimed, nothing held.
@@ -292,26 +294,26 @@ function WheelPlay({ data, title, intent }: { data: Wheel; title: string; intent
     const key = wheelQuery().queryKey;
     try {
       const s = await claimAsync();
-      guestHold.forget();
       qc.setQueryData(key, (w) => (w ? { ...w, guestSpin: s.outcome === "awaitingVerification" ? s : null } : w));
       setClaimIssue(null);
       setRefused(false);
       setResult(s.outcome === "awaitingVerification" ? null : s);
     } catch (e) {
       const err = toApiError(e);
-      if (err.status === 401) {
+      const code = err.errorCode;
+      if (SESSION_GONE.has(code)) {
         claimAsked.current = false; // the session went: the next sign-in asks again
-      } else if (err.status > 0 && err.status < 500) {
-        guestHold.forget();
+      } else if (NO_ANSWER.has(code)) {
+        setClaimIssue("unknown");
+      } else {
+        // the server's named refusal: final for this account
         qc.setQueryData(key, (w) => (w ? { ...w, guestSpin: null } : w));
         setRefused(true);
         setResult(null);
-        setClaimIssue(err.errorCode === "WHEEL_GUEST_EXPIRED" ? "expired" : null);
-        if (err.errorCode === "WHEEL_GUEST_NOT_NEW_ACCOUNT") setFlash("notNew");
-        else if (err.errorCode === "WHEEL_GUEST_ALREADY_CLAIMED") setFlash("alreadyClaimed");
-        else if (err.errorCode !== "WHEEL_GUEST_EXPIRED" && err.errorCode !== "WHEEL_GUEST_NOTHING_HELD" && err.errorCode !== "NOT_FOUND" && err.errorCode !== "PLAYER_RESTRICTED") setFlash("claimFailed");
-      } else {
-        setClaimIssue("unknown");
+        setClaimIssue(code === "WHEEL_GUEST_EXPIRED" ? "expired" : null);
+        if (code === "WHEEL_GUEST_NOT_NEW_ACCOUNT") setFlash("notNew");
+        else if (code === "WHEEL_GUEST_ALREADY_CLAIMED") setFlash("alreadyClaimed");
+        else if (code !== "WHEEL_GUEST_EXPIRED" && code !== "WHEEL_GUEST_NOTHING_HELD" && code !== "NOT_FOUND" && code !== "PLAYER_RESTRICTED") setFlash("claimFailed");
       }
     } finally {
       setSheet(false);
@@ -319,15 +321,20 @@ function WheelPlay({ data, title, intent }: { data: Wheel; title: string; intent
     }
   }, [claimAsync, qc]);
 
+  // The wheel read is the only word on a prize: a signed-in read that shows one still `held` (this browser's cookie
+  // holds it, no account has it) is the cue to ask — once per sign-in, and not again after a refusal.
   const heldOnWheel = gs?.outcome === "held";
-  const clockOffsetMs = data.clockOffsetMs;
   useEffect(() => {
     if (!signedIn) {
       claimAsked.current = false;
-      return;
+      // signed out: what the last account was told does not apply to the next one
+      const id = window.setTimeout(() => {
+        setRefused(false);
+        setClaimIssue((issue) => (issue === "unknown" ? null : issue));
+      }, 0);
+      return () => window.clearTimeout(id);
     }
-    if (claimAsked.current) return;
-    if (!heldOnWheel && !guestHold.has(Date.now() + clockOffsetMs)) return;
+    if (claimAsked.current || !heldOnWheel || refused) return;
     // after this render, and once only (the flag is taken when the request goes out, so a re-run cannot double it)
     const id = window.setTimeout(() => {
       if (claimAsked.current) return;
@@ -335,7 +342,24 @@ function WheelPlay({ data, title, intent }: { data: Wheel; title: string; intent
       void runClaim();
     }, 0);
     return () => window.clearTimeout(id);
-  }, [signedIn, heldOnWheel, clockOffsetMs, runClaim]);
+  }, [signedIn, heldOnWheel, refused, runClaim]);
+
+  // Waiting for a confirmed email: the credit comes from the server's own event, not from this browser's token (one
+  // minted before the confirmation still says "unverified"). So the wheel is read again whenever the player comes back
+  // to this tab — the confirmation link opens in another — and slowly while they stay on it.
+  const awaiting = signedIn && gs?.outcome === "awaitingVerification";
+  useEffect(() => {
+    if (!awaiting) return;
+    const reread = () => { if (document.visibilityState === "visible") void refresh(); };
+    window.addEventListener("focus", reread);
+    document.addEventListener("visibilitychange", reread);
+    const id = window.setInterval(reread, 20_000);
+    return () => {
+      window.removeEventListener("focus", reread);
+      document.removeEventListener("visibilitychange", reread);
+      window.clearInterval(id);
+    };
+  }, [awaiting, refresh]);
 
   const kind = buttonKind(data, spinning);
   // No Spin while a prize waits to be claimed, while a spin's answer is unknown, or once a guest has had today's spin.
@@ -408,7 +432,6 @@ function WheelPlay({ data, title, intent }: { data: Wheel; title: string; intent
       placedFor.current = n;
       setResult(s);
       if (asGuest && s.outcome === "held") {
-        guestHold.remember(s);
         setSheet(true); // the sheet takes focus
       } else {
         const focused = document.activeElement;
@@ -417,15 +440,15 @@ function WheelPlay({ data, title, intent }: { data: Wheel; title: string; intent
     } catch (e) {
       motion.coast();
       const err = toApiError(e);
-      if (err.status > 0 && err.status < 500) {
-        // a refusal is final for this tap
+      if (!NO_ANSWER.has(err.errorCode)) {
+        // the server's named refusal is final for this tap
         unanswered.current = null;
         pendingSpin.clear();
         if (err.errorCode === "WHEEL_NOT_AVAILABLE") setFlash("notAvailable");
         else if (err.errorCode === "WHEEL_GUEST_LIMIT") setFlash("guestLimit");
         else if (err.errorCode !== "PLAYER_RESTRICTED") setFlash("generic");
       } else {
-        // a lost answer (network, 5xx): the spin may exist — say nothing about it until the wheel is read again
+        // no answer (network, no code, upstream down): the spin may exist — say nothing about it until the wheel is read again
         lost = true;
         setUnknown(true);
       }
@@ -462,7 +485,7 @@ function WheelPlay({ data, title, intent }: { data: Wheel; title: string; intent
   };
 
   const ineligible = segments.some((s) => !s.eligible);
-  const choosing = !!shown && shown.prizeType === "freeSpins" && (shown.outcome === "awaitingGame" || actedOn === shown.spinId);
+  const choosing = signedIn && !!shown && shown.prizeType === "freeSpins" && (shown.outcome === "awaitingGame" || actedOn === shown.spinId);
   const zone = zoneCity(data.timeZone);
   const nextAt = formatInstant(data.nextSpinAt ?? shown?.nextSpinAt, i18n.language, data.timeZone);
 
@@ -471,7 +494,7 @@ function WheelPlay({ data, title, intent }: { data: Wheel; title: string; intent
   if (spinning || unknown) claim = null;
   else if (claimIssue === "expired" || claimSpin?.outcome === "expired") claim = <ClaimExpired />;
   else if (claimSpin?.outcome === "awaitingVerification" && signedIn) claim = <VerifyEmail spin={claimSpin} timeZone={data.timeZone} onCheck={() => void checkVerified()} checking={checking} still={stillUnverified} />;
-  else if (claimIssue === "unknown") {
+  else if (claimIssue === "unknown" && signedIn) {
     claim = <Unconfirmed title={t("wheel.claim.unknown.title")} body={t("wheel.claim.unknown.body")} checking={claimer.isPending} onCheck={() => { setClaimIssue(null); void runClaim(); }} />;
   } else if (held && claimSpin) {
     claim = signedIn
