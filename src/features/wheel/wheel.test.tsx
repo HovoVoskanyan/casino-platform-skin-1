@@ -257,7 +257,17 @@ describe("the Lucky Wheel page", () => {
     // the picture is hidden from screen readers; the list says every prize in words
     expect(wheelTap()).toHaveAttribute("aria-hidden", "true");
     expect(screen.getByText("₱500 bonus (not available to you right now)")).toBeInTheDocument();
-    expect(screen.getByText(/Greyed-out prizes can’t be won right now/)).toBeInTheDocument();
+    expect(screen.getByText(/Greyed-out prizes can’t be won right now — bonus money prizes come back once your current bonus is finished/)).toBeInTheDocument();
+  });
+
+  it("a guest sees a greyed slice explained plainly: nothing about a current bonus they do not have", async () => {
+    server.use(http.get("*/api/bonus/wheel", () => HttpResponse.json(wheel("guestReady", {
+      guestSpinsEnabled: true, segments: SEGMENTS.map((s) => (s.position === 3 ? { ...s, eligible: false } : s)),
+    }))));
+    renderRoute("/lucky-wheel");
+    await screen.findByRole("button", { name: "Spin for free" });
+    expect(screen.getByText("Greyed-out prizes can’t be won right now.")).toBeInTheDocument();
+    expect(screen.queryByText(/current bonus/)).toBeNull();
   });
 
   it.each([

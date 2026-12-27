@@ -7,7 +7,7 @@ import { createServer } from "vite";
 import { mkdirSync } from "node:fs";
 
 const SHOTS = "e2e/shots/lucky-wheel";
-const SIZES = [[320, 568], [375, 667], [390, 722], [430, 932], [1280, 906]];
+const SIZES = [[320, 568], [375, 667], [390, 722], [430, 932], [1280, 800], [1440, 900]];
 const HOUR = 3_600_000;
 
 const seg = (position, over) => ({ id: `0192b0a0-0000-7000-8000-00000000010${position}`, position, label: "", color: null, prizeType: "noPrize", amountCents: null, freeSpinsCount: null, eligible: true, ...over });
@@ -37,6 +37,9 @@ const spinOf = (position, over = {}) => {
 };
 const held = (over = {}) => spinOf(5, { outcome: "held", source: "guest", guest: true, claimBy: new Date(Date.now() + 24 * HOUR).toISOString(), ...over });
 
+const GAME = (n) => `00000000-0000-7000-8000-00000000090${n}`;
+const GAMES = { [GAME(1)]: "Sweet Bonanza", [GAME(2)]: "Gates of Olympus", [GAME(3)]: "Sugar Rush" };
+
 const SESSIONS = [{ id: "01a07d30-b75c-76a4-8715-75a2ab47e4b9", ipAddress: "203.0.113.5", userAgent: "Mozilla/5.0 (iPhone)", createdAt: "2026-12-27T10:00:00Z", lastSeenAt: "2026-12-27T10:05:00Z", current: true }];
 const ACCOUNT = { playerId: "01a07d30-b75c-76a4-8715-75a2ab47e4c0", username: "juan", email: "juan@example.test", emailVerified: true, pendingEmail: null, phone: null, phoneVerified: false, pendingPhone: null, hasPassword: true, totpEnabled: false, linkedProviders: [], ageConfirmed: true, createdAt: "2026-12-27T09:00:00Z" };
 
@@ -51,6 +54,10 @@ const STATES = [
   { name: "finish-my-claim", wheel: () => wheel("signInRequired", { guestSpin: held({ replayed: true }) }) },
   { name: "awaiting-verification", signedIn: true, account: { ...ACCOUNT, emailVerified: false }, wheel: () => wheel("ready", { guestSpin: held({ outcome: "awaitingVerification" }) }), waitFor: "wheel-verify" },
   { name: "awaiting-bonus-slot", signedIn: true, wheel: () => { const s = spinOf(7, { outcome: "awaitingBonusSlot", source: "guest", guest: true, claimBy: new Date(Date.now() + 24 * HOUR).toISOString(), creditBy: new Date(Date.now() + 7 * 24 * HOUR).toISOString() }); return wheel("spunToday", { guestSpin: s, todaySpin: s }); }, waitFor: "wheel-bonus-slot" },
+  // tall cards beside the wheel: the prize with its game, and the game still to choose
+  { name: "granted-with-game", signedIn: true, wheel: () => wheel("spunToday", { todaySpin: spinOf(5, { freeSpinGameIds: [GAME(1)], chosenGameId: GAME(1) }) }) },
+  { name: "game-choice", signedIn: true, wheel: () => wheel("spunToday", { todaySpin: spinOf(3, { outcome: "awaitingGame", freeSpinGameIds: [GAME(1), GAME(2), GAME(3)], chooseBy: new Date(Date.now() + 48 * HOUR).toISOString() }) }), waitFor: "wheel-choice" },
+  { name: "greyed-guest", wheel: () => ({ ...wheel("guestReady"), segments: SEGMENTS.map((s) => (s.prizeType === "bonusMoney" ? { ...s, eligible: false } : s)) }) },
   { name: "no-prize", wheel: () => wheel("signInRequired", { guestSpin: spinOf(2, { outcome: "noPrize", source: "guest", guest: true }) }) },
   { name: "sign-in-first", wheel: () => wheel("signInRequired", { guestSpinsEnabled: false }) },
   { name: "signed-in-ready", signedIn: true, wheel: () => wheel("ready") },
@@ -69,6 +76,10 @@ function mock(page, state) {
     if (pathname === "/api/id/auth/account") return json(route, state.account ?? ACCOUNT);
     if (pathname === "/api/v1/site") return json(route, { defaultLanguage: "en-ph", languages: ["en-ph"], defaultCurrency: "PHP", currencies: ["PHP"] });
     if (pathname === "/api/v1/me/profile") return json(route, { displayName: null, city: null, playerNumber: 4820117 });
+    if (pathname.startsWith("/api/v1/games/") && GAMES[pathname.split("/").pop()]) {
+      const id = pathname.split("/").pop();
+      return json(route, { id, name: GAMES[id], providerCode: "pragmatic", providerName: "Pragmatic Play", thumbnailUrl: null, logoUrl: null, hasDemo: true, badges: [], categories: ["slots"], description: null, rtp: null, volatility: null });
+    }
     if (pathname === "/api/bonus/wheel") return json(route, state.wheel());
     if (pathname === "/api/bonus/wheel/guest-spin" && method === "POST") return json(route, state.guestSpin());
     if (pathname === "/api/v1/notifications/unread-count") return json(route, { unreadCount: 0 });
@@ -115,6 +126,19 @@ async function shoot(state, width, height, suffix = String(width)) {
   if (state.act) await state.act(page);
   await page.waitForTimeout(400);
   await page.evaluate(hideDevtools);
+  if (width >= 900) {
+    // beside the actions: the headline starts at the top of the panel and the whole wheel shows above the bottom bar
+    const where = await page.evaluate(() => {
+      const box = (el) => el?.getBoundingClientRect();
+      const panel = box(document.querySelector('section[aria-labelledby="lucky-wheel-title"]'));
+      const title = box(document.getElementById("lucky-wheel-title"));
+      const wheel = box(document.querySelector('[data-testid="wheel-tap"]'));
+      const nav = [...document.querySelectorAll('nav[aria-label="Primary"]')].find((n) => getComputedStyle(n).position === "fixed" && n.getBoundingClientRect().height > 0);
+      return { titleDown: title && panel ? Math.round(title.top - panel.top) : null, wheelBottom: wheel && wheel.height ? Math.round(wheel.bottom) : null, limit: Math.round(nav ? nav.getBoundingClientRect().top : window.innerHeight) };
+    });
+    if (where.titleDown !== null && where.titleDown > 120) { failed++; console.log(`  FAIL ${state.name}-${suffix}: the headline starts ${where.titleDown}px down the panel`); }
+    if (!state.act && where.wheelBottom !== null && where.wheelBottom > where.limit) { failed++; console.log(`  FAIL ${state.name}-${suffix}: the wheel ends at ${where.wheelBottom}px, under ${where.limit}px`); }
+  }
   await page.screenshot({ path: `${SHOTS}/${state.name}-${suffix}.png` });
   // the whole page too on the smallest phone: what sits where once scrolled, and that the end clears the bottom nav
   if (width === 320 && !state.act) await page.screenshot({ path: `${SHOTS}/${state.name}-${suffix}-full.png`, fullPage: true });

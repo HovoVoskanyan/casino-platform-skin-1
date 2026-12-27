@@ -1263,6 +1263,7 @@
   "wheel.nextSpin": "Susunod na libreng spin sa loob ng",
   "wheel.opensIn": "Magbubukas ulit sa loob ng",
   "wheel.ineligibleNote": "Hindi pa puwedeng mapanalunan ang mga naka-gray na premyo — babalik ang bonus money na premyo kapag natapos na ang kasalukuyan mong bonus.",
+  "wheel.ineligibleNoteGuest": "Hindi pa puwedeng mapanalunan ang mga naka-gray na premyo.",
   "wheel.prizesHeading": "Mga premyo sa wheel",
   "wheel.prizeUnavailable": "{{prize}} (hindi available sa iyo sa ngayon)",
   "wheel.prize.bonusMoney": "{{amount}} na bonus",

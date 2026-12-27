@@ -75,8 +75,9 @@ export function LuckyWheel({ intent = "wheel" }: { intent?: WheelIntent }) {
 
 /**
  * The hero's layout: headline, wheel, actions — stacked and centred on a phone; from 900px wide, and on a phone on
- * its side (`duo`), the headline and actions are the left column and the wheel the right. The DOM order is the
- * reading order either way. `lead` sits between the headline and the wheel: a claim must not start under the fold.
+ * its side (`duo`), the headline and actions are the left column and the wheel the right, both starting at the top:
+ * a tall card on the left (a prize with its game, a claim) grows downwards and never pushes the headline or the wheel
+ * down the panel. The DOM order is the reading order either way. `lead` sits between the headline and the wheel: a claim must not start under the fold.
  */
 function Hero({ title, summary, wheel, wheelHidden = false, lead, children }: {
   title: string;
@@ -90,13 +91,13 @@ function Hero({ title, summary, wheel, wheelHidden = false, lead, children }: {
 }) {
   const two = !!wheel && !wheelHidden;
   return (
-    <div className={cn("relative grid w-full grid-cols-1 justify-items-center gap-y-4 text-center [@media(max-height:620px)]:gap-y-[10px] short:gap-y-2", two ? "duo:grid-cols-[minmax(0,1fr)_auto] duo:grid-rows-[1fr_auto_1fr] duo:items-center duo:justify-items-start duo:gap-x-10 duo:text-left short:gap-x-6" : null)}>
-      <div className={cn("flex max-w-[480px] flex-col gap-[6px]", two ? "duo:col-start-1 duo:row-start-1 duo:self-end" : null)}>
+    <div className={cn("relative grid w-full grid-cols-1 justify-items-center gap-y-4 text-center [@media(max-height:620px)]:gap-y-[10px] short:gap-y-2", two ? "duo:grid-cols-[minmax(0,1fr)_auto] duo:grid-rows-[auto_auto_1fr] duo:items-start duo:justify-items-start duo:gap-x-10 duo:text-left short:gap-x-6" : null)}>
+      <div className={cn("flex max-w-[480px] flex-col gap-[6px]", two ? "duo:col-start-1 duo:row-start-1" : null)}>
         <h1 id="lucky-wheel-title" className="m-0 text-[28px] leading-[1.12] font-extrabold tracking-[-0.6px] text-balance text-[#ffdc79] [@media(max-height:620px)]:text-[24px] min-[900px]:text-[44px] min-[900px]:tracking-[-1.2px] min-[900px]:text-cc-ink short:text-[22px]">{title}</h1>
         {summary ? <p data-testid="wheel-summary" className="m-0 text-[14.5px] leading-[1.5] font-medium text-pretty text-[#e5d5f7] [@media(max-height:620px)]:text-[13px] [@media(max-height:620px)]:leading-[1.35] min-[900px]:text-[16px] short:text-[13px]">{summary}</p> : null}
       </div>
       <div role="status" aria-live="polite" className={cn("flex w-full max-w-[420px] min-w-0 flex-col items-center gap-3 empty:hidden", two ? "duo:col-start-1 duo:row-start-2 duo:items-start" : null)}>{lead}</div>
-      {wheel ? <div className={cn("relative flex flex-none flex-col items-center", wheelHidden ? "hidden" : "duo:col-start-2 duo:row-span-3 duo:row-start-1 duo:self-center")}>{wheel}</div> : null}
+      {wheel ? <div className={cn("relative flex flex-none flex-col items-center", wheelHidden ? "hidden" : "duo:col-start-2 duo:row-span-3 duo:row-start-1 duo:self-start")}>{wheel}</div> : null}
       <div className={cn("flex w-full max-w-[420px] min-w-0 flex-col items-center gap-3 empty:hidden short:gap-2", two ? "duo:col-start-1 duo:row-start-3 duo:items-start duo:self-start" : null)}>{children}</div>
     </div>
   );
@@ -589,7 +590,7 @@ function WheelPlay({ data, title, intent }: { data: Wheel; title: string; intent
       ) : null}
 
       {ineligible && data.state !== "nothingToWin" && !shown && !quiet ? (
-        <p className="m-0 text-[12.5px] leading-[1.5] font-medium text-pretty text-cc-muted">{t("wheel.ineligibleNote")}</p>
+        <p className="m-0 text-[12.5px] leading-[1.5] font-medium text-pretty text-cc-muted">{t(signedIn ? "wheel.ineligibleNote" : "wheel.ineligibleNoteGuest")}</p>
       ) : null}
 
       {/* installing is optional and never in the way of a result or a claim; the app entry has its block on top */}

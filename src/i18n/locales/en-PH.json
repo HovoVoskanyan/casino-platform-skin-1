@@ -1263,6 +1263,7 @@
   "wheel.nextSpin": "Next free spin in",
   "wheel.opensIn": "Opens again in",
   "wheel.ineligibleNote": "Greyed-out prizes can’t be won right now — bonus money prizes come back once your current bonus is finished.",
+  "wheel.ineligibleNoteGuest": "Greyed-out prizes can’t be won right now.",
   "wheel.prizesHeading": "Prizes on the wheel",
   "wheel.prizeUnavailable": "{{prize}} (not available to you right now)",
   "wheel.prize.bonusMoney": "{{amount}} bonus",
