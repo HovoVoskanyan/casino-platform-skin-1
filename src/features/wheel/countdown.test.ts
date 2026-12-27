@@ -54,7 +54,7 @@ describe("the result's words", () => {
     spinId: "s", segmentId: "g", segmentPosition: 0, label: "₱500 Bonus", prizeType: "bonusMoney", outcome: "granted", currency: "PHP",
     amountCents: 50_000, freeSpinsCount: null, spinDay: "2026-10-15", spunAt: "2026-10-15T01:00:00Z", nextSpinAt: "2026-10-15T16:00:00Z",
     replayed: false, proof: { seed: "x", roll: 1, totalWeight: 2, eligibleWeights: "" }, freeSpinGameIds: [], chosenGameId: null, chooseBy: null, claimBy: null, guest: false,
-    source: "daily", ...over,
+    source: "daily", creditBy: null, ...over,
   });
 
   it("says what was won and where it is, and never an internal reason", () => {

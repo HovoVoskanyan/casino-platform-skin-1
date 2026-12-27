@@ -16,7 +16,7 @@ import { instant, newSpinRequestId, spinGameId, useClaimGuestSpin, useGuestSpinW
 import { formatCountdown, useCountdown } from "./countdown";
 import { formatInstant, indexOfSpin, prizeText, resultCopy, zoneCity, type ResultCopy } from "./copy";
 import { ChoiceCard, PendingChoices, PlayNow } from "./game-choice";
-import { ClaimExpired, FinishClaim, PrizeSheet, Unconfirmed, VerifyEmail } from "./guest-claim";
+import { BonusSlotWait, ClaimExpired, FinishClaim, PrizeSheet, Unconfirmed, VerifyEmail } from "./guest-claim";
 import { pendingSpin } from "./pending-spin";
 import { InstallBlock, InstallLink } from "./install-entry";
 import { GOLD_CTA, QUIET_LINK, SPIN_CTA, SPIN_CTA_OFF, TEXT_LINK } from "./styles";
@@ -223,8 +223,6 @@ function WheelPlay({ data, title, intent }: { data: Wheel; title: string; intent
   const [checking, setChecking] = useState(false);
   const [sheet, setSheet] = useState(false);
   const [claimIssue, setClaimIssue] = useState<"expired" | "unknown" | null>(null);
-  // the server refused this account the held prize: a wheel read that still shows it "held" is not asked about again
-  const [refused, setRefused] = useState(false);
   const [stillUnverified, setStillUnverified] = useState(false);
   const busy = useRef(false);
   const landed = useRef<string | null>(null);
@@ -248,22 +246,24 @@ function WheelPlay({ data, title, intent }: { data: Wheel; title: string; intent
 
   // A guest's prize in a claim state: the wheel's word on it, else this visit's spin until the wheel has it too.
   const claimed = (inClaim(gs) ? gs : inClaim(result) ? result : null) ?? null;
-  const claimSpin = signedIn && refused && claimed?.outcome === "held" ? null : claimed;
+  const claimSpin = claimed;
+  // A claimed bonus-money prize waiting for the account's active bonus to end: on the guest spin, and on today's.
+  const waiting = !signedIn ? null : gs?.outcome === "awaitingBonusSlot" ? gs : today?.outcome === "awaitingBonusSlot" ? today : null;
   const held = claimSpin?.outcome === "held";
   // A guest's miss today: shown until they may spin again.
   const guestMiss = !signedIn && gs?.outcome === "noPrize" && !canSpin ? gs : null;
   // A player's claimed guest prize on its way to being credited (bound, email verified, credit in flight): from any
   // wheel day, so it may not be today's spin.
-  const bound = signedIn && gs && !inClaim(gs) && gs.outcome !== "noPrize" ? gs : null;
+  const bound = signedIn && gs && !inClaim(gs) && gs.outcome !== "noPrize" && gs.outcome !== "awaitingBonusSlot" ? gs : null;
   // this visit's spin, until the wheel re-read has it too (then bonus's latest word on it: e.g. credited on a game)
   const fresh = result && !inClaim(result) ? result : null;
-  const settled = today ?? guestMiss ?? bound;
+  const settled = (today?.outcome === "awaitingBonusSlot" ? null : today) ?? guestMiss ?? bound;
   const shown = fresh && settled?.spinId !== fresh.spinId ? fresh : settled;
   const extra = data.extraSpins;
 
   // Where the wheel rests when nothing is spinning: on the latest slice (a reload after a spin), else on slice 0.
   // Never under a spin in flight, and never back onto a slice it has just animated to (the refetch after a spin).
-  const anchor = today ?? guestMiss ?? bound ?? (inClaim(gs) ? gs : null);
+  const anchor = today ?? guestMiss ?? bound ?? waiting ?? (inClaim(gs) ? gs : null);
   useLayoutEffect(() => {
     if (busy.current || n === 0) return;
     if (anchor ? landed.current === anchor.spinId && placedFor.current === n : placedFor.current === n) return;
@@ -294,10 +294,11 @@ function WheelPlay({ data, title, intent }: { data: Wheel; title: string; intent
     const key = wheelQuery().queryKey;
     try {
       const s = await claimAsync();
-      qc.setQueryData(key, (w) => (w ? { ...w, guestSpin: s.outcome === "awaitingVerification" ? s : null } : w));
+      // a prize still on its way stays the wheel's to tell (its card reads the wheel); a credited one is this visit's result
+      const onItsWay = s.outcome === "awaitingVerification" || s.outcome === "awaitingBonusSlot";
+      qc.setQueryData(key, (w) => (w ? { ...w, guestSpin: onItsWay ? s : null } : w));
       setClaimIssue(null);
-      setRefused(false);
-      setResult(s.outcome === "awaitingVerification" ? null : s);
+      setResult(onItsWay ? null : s);
     } catch (e) {
       const err = toApiError(e);
       const code = err.errorCode;
@@ -308,7 +309,6 @@ function WheelPlay({ data, title, intent }: { data: Wheel; title: string; intent
       } else {
         // the server's named refusal: final for this account
         qc.setQueryData(key, (w) => (w ? { ...w, guestSpin: null } : w));
-        setRefused(true);
         setResult(null);
         setClaimIssue(code === "WHEEL_GUEST_EXPIRED" ? "expired" : null);
         if (code === "WHEEL_GUEST_NOT_NEW_ACCOUNT") setFlash("notNew");
@@ -322,19 +322,17 @@ function WheelPlay({ data, title, intent }: { data: Wheel; title: string; intent
   }, [claimAsync, qc]);
 
   // The wheel read is the only word on a prize: a signed-in read that shows one still `held` (this browser's cookie
-  // holds it, no account has it) is the cue to ask — once per sign-in, and not again after a refusal.
+  // holds it, no account has it) is the cue to ask — once per sign-in. The server stops sending it to an account it
+  // has refused, so nothing here remembers a refusal.
   const heldOnWheel = gs?.outcome === "held";
   useEffect(() => {
     if (!signedIn) {
       claimAsked.current = false;
       // signed out: what the last account was told does not apply to the next one
-      const id = window.setTimeout(() => {
-        setRefused(false);
-        setClaimIssue((issue) => (issue === "unknown" ? null : issue));
-      }, 0);
+      const id = window.setTimeout(() => setClaimIssue((issue) => (issue === "unknown" ? null : issue)), 0);
       return () => window.clearTimeout(id);
     }
-    if (claimAsked.current || !heldOnWheel || refused) return;
+    if (claimAsked.current || !heldOnWheel) return;
     // after this render, and once only (the flag is taken when the request goes out, so a re-run cannot double it)
     const id = window.setTimeout(() => {
       if (claimAsked.current) return;
@@ -342,24 +340,25 @@ function WheelPlay({ data, title, intent }: { data: Wheel; title: string; intent
       void runClaim();
     }, 0);
     return () => window.clearTimeout(id);
-  }, [signedIn, heldOnWheel, refused, runClaim]);
+  }, [signedIn, heldOnWheel, runClaim]);
 
-  // Waiting for a confirmed email: the credit comes from the server's own event, not from this browser's token (one
+  // Waiting for a confirmed email, or for the account's active bonus to end: the credit comes from the server's own event, not from this browser's token (one
   // minted before the confirmation still says "unverified"). So the wheel is read again whenever the player comes back
   // to this tab — the confirmation link opens in another — and slowly while they stay on it.
-  const awaiting = signedIn && gs?.outcome === "awaitingVerification";
+  const awaiting = signedIn && (gs?.outcome === "awaitingVerification" || !!waiting);
+  const rereadEvery = waiting ? 60_000 : 20_000;
   useEffect(() => {
     if (!awaiting) return;
     const reread = () => { if (document.visibilityState === "visible") void refresh(); };
     window.addEventListener("focus", reread);
     document.addEventListener("visibilitychange", reread);
-    const id = window.setInterval(reread, 20_000);
+    const id = window.setInterval(reread, rereadEvery);
     return () => {
       window.removeEventListener("focus", reread);
       document.removeEventListener("visibilitychange", reread);
       window.clearInterval(id);
     };
-  }, [awaiting, refresh]);
+  }, [awaiting, rereadEvery, refresh]);
 
   const kind = buttonKind(data, spinning);
   // No Spin while a prize waits to be claimed, while a spin's answer is unknown, or once a guest has had today's spin.
@@ -494,6 +493,7 @@ function WheelPlay({ data, title, intent }: { data: Wheel; title: string; intent
   if (spinning || unknown) claim = null;
   else if (claimIssue === "expired" || claimSpin?.outcome === "expired") claim = <ClaimExpired />;
   else if (claimSpin?.outcome === "awaitingVerification" && signedIn) claim = <VerifyEmail spin={claimSpin} timeZone={data.timeZone} onCheck={() => void checkVerified()} checking={checking} still={stillUnverified} />;
+  else if (waiting) claim = <BonusSlotWait spin={waiting} timeZone={data.timeZone} />;
   else if (claimIssue === "unknown" && signedIn) {
     claim = <Unconfirmed title={t("wheel.claim.unknown.title")} body={t("wheel.claim.unknown.body")} checking={claimer.isPending} onCheck={() => { setClaimIssue(null); void runClaim(); }} />;
   } else if (held && claimSpin) {
@@ -516,7 +516,7 @@ function WheelPlay({ data, title, intent }: { data: Wheel; title: string; intent
   // with extra spins left the Spin is ready again and the daily countdown is only a footnote
   const countdown = remaining !== null && !spinning && !unknown && !held && dailyUsed ? (canSpin ? "secondary" : "main") : null;
   const signInFirst = !signedIn && data.state === "signInRequired" && !gs && !fresh;
-  const quiet = spinning || unknown || held || claimSpin?.outcome === "awaitingVerification" || claimer.isPending;
+  const quiet = spinning || unknown || held || !!waiting || claimSpin?.outcome === "awaitingVerification" || claimer.isPending;
 
   return (
     <>

@@ -109,6 +109,30 @@ export function FinishClaim({ spin, timeZone, onRegister, onSignIn, finishRef }:
  * this). An email sign-up has a link in its inbox — it can be sent again; a phone or Telegram sign-up has no email
  * yet and adds one on My Account → Security. "I've confirmed" re-reads the wheel: the credit is the server's.
  */
+/**
+ * A claimed bonus-money prize whose account already has an active bonus (owner 2026-12-27): nothing to do — it is
+ * added when that bonus ends, until the server's `creditBy`. Says what was won, why it waits, and until when.
+ */
+export function BonusSlotWait({ spin, timeZone }: { spin: WheelSpin; timeZone: string | null | undefined }) {
+  const { t, i18n } = useTranslation();
+  const prize = prizeText(t, spin, spin.currency);
+  const time = formatInstant(spin.creditBy, i18n.language, timeZone);
+  const zone = zoneCity(timeZone);
+  return (
+    <div data-testid="wheel-bonus-slot" className={cn(CARD, "border-[rgba(255,201,60,.45)] bg-[rgba(255,201,60,.08)]")}>
+      <span className={cn(EYEBROW, "text-[#ffdc79]")}>{t("wheel.claim.reserved", { prize })}</span>
+      <h2 className="m-0 text-[21px] leading-[1.2] font-extrabold tracking-[-0.3px] text-balance text-cc-ink">{t("wheel.slot.title")}</h2>
+      <p className="m-0 text-[14px] leading-[1.5] font-medium text-pretty text-[#e5d5f7]">{t("wheel.slot.body", { prize })}</p>
+      {time ? (
+        <p data-testid="wheel-credit-by" className="m-0 text-[13.5px] leading-[1.5] font-bold text-[#ffdc79]">
+          {zone ? t("wheel.slot.until", { time, zone }) : t("wheel.slot.untilNoZone", { time })}
+        </p>
+      ) : null}
+      <Link to="/account" search={{ tab: "bonuses" }} className={GOLD_BLOCK}>{t("wheel.viewBonuses")}</Link>
+    </div>
+  );
+}
+
 export function VerifyEmail({ spin, timeZone, onCheck, checking, still }: {
   spin: WheelSpin;
   timeZone: string | null | undefined;

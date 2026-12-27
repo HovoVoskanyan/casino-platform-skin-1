@@ -38,7 +38,7 @@ const spinOf = (position: number, over: Record<string, unknown> = {}) => {
     outcome: "granted", currency: "PHP", amountCents: s.amountCents, freeSpinsCount: s.freeSpinsCount, spinDay: "2026-10-15",
     spunAt: new Date().toISOString(), nextSpinAt: new Date(Date.now() + 5 * HOUR).toISOString(), replayed: false,
     proof: { seed: "seed", roll: 7, totalWeight: 10, eligibleWeights: "1,1,1,1" }, freeSpinGameIds: [], chosenGameId: null, chooseBy: null,
-    source: "daily", claimBy: null, guest: false, ...over,
+    source: "daily", claimBy: null, guest: false, creditBy: null, ...over,
   };
 };
 
@@ -433,6 +433,32 @@ describe("a guest may spin; a prize is held for a new account (owner 2026-12-27)
     expect(authDialog.get().mode).toBeNull();
   });
 
+  it("the edge's 403 CROSS_SITE_REQUEST is a plain refusal: a notice, the Spin still there, no Check result", async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get("*/api/bonus/wheel", () => HttpResponse.json(wheel("guestReady", { guestSpinsEnabled: true }))),
+      http.post("*/api/bonus/wheel/guest-spin", () => problem(403, "CROSS_SITE_REQUEST")),
+    );
+    renderRoute("/lucky-wheel");
+    await user.click(await screen.findByRole("button", { name: "Spin for free" }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByTestId("wheel-unconfirmed")).toBeNull();
+    expect(screen.getByTestId("wheel-spin")).toBeEnabled();
+  });
+
+  it("every guest spin carries a uuid requestId (bonus refuses anything else), also where crypto.randomUUID is missing", async () => {
+    const { newSpinRequestId } = await import("./api");
+    const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+    expect(newSpinRequestId()).toMatch(UUID);
+    const original = crypto.randomUUID;
+    Object.defineProperty(crypto, "randomUUID", { value: undefined, configurable: true, writable: true });
+    try {
+      for (let i = 0; i < 20; i += 1) expect(newSpinRequestId()).toMatch(UUID);
+    } finally {
+      Object.defineProperty(crypto, "randomUUID", { value: original, configurable: true, writable: true });
+    }
+  });
+
   it("409 WHEEL_GUEST_LIMIT falls back to Sign in to spin, with the wheel read again", async () => {
     const user = userEvent.setup();
     let limited = false;
@@ -469,15 +495,14 @@ describe("a guest may spin; a prize is held for a new account (owner 2026-12-27)
 describe("after signing in with a held prize, the claim is asked once and its answer shown", () => {
   /**
    * A player who has just signed in, in a browser whose cookie holds a guest prize: the signed-in wheel read carries it,
-   * still `held`, as the cue to claim. `keeps`: the server goes on showing it after its answer (a refused account does
-   * not take the prize off the cookie).
+   * still `held`, as the cue to claim — and no longer once the claim is answered, yes or no.
    */
-  function claimWith(answer: () => Response | Promise<Response>, over: { account?: object; wheelAfter?: () => object; keeps?: boolean } = {}) {
+  function claimWith(answer: () => Response | Promise<Response>, over: { account?: object; wheelAfter?: () => object } = {}) {
     const claims = vi.fn();
     let claimed = false;
     server.use(signedIn(), gameReads(),
       http.get("*/api/id/auth/account", () => HttpResponse.json({ ...ACCOUNT, ...over.account })),
-      http.get("*/api/bonus/wheel", () => HttpResponse.json(claimed && over.wheelAfter ? over.wheelAfter() : wheel("ready", { guestSpin: claimed && !over.keeps ? null : heldSpin(3) }))),
+      http.get("*/api/bonus/wheel", () => HttpResponse.json(claimed && over.wheelAfter ? over.wheelAfter() : wheel("ready", { guestSpin: claimed ? null : heldSpin(3) }))),
       http.post("*/api/bonus/wheel/guest-spin/claim", async () => {
         claims();
         const response = await answer();
@@ -607,9 +632,48 @@ describe("after signing in with a held prize, the claim is asked once and its an
     expect(screen.queryByTestId("wheel-verify")).toBeNull();
   });
 
+  it("bonus money while another bonus is active: the prize waits — what was won, why, until when (Manila time), My bonuses — and nothing says claimed", async () => {
+    const CREDIT_BY = "2027-01-03T07:04:00Z";
+    const waitingSpin = () => heldSpin(3, { outcome: "awaitingBonusSlot", creditBy: CREDIT_BY });
+    const claims = claimWith(() => HttpResponse.json(waitingSpin()), { wheelAfter: () => wheel("spunToday", { guestSpin: waitingSpin(), todaySpin: waitingSpin() }) });
+    renderRoute("/lucky-wheel");
+
+    const card = await screen.findByTestId("wheel-bonus-slot");
+    expect(card).toHaveTextContent("₱500 bonus reserved");
+    expect(within(card).getByRole("heading", { name: "Your prize is waiting for your current bonus to end" })).toBeInTheDocument();
+    expect(card).toHaveTextContent("You already have an active bonus. Your ₱500 bonus will be added to your account automatically when it ends.");
+    expect(within(card).getByTestId("wheel-credit-by")).toHaveTextContent("It stays reserved until Jan 3, 2027, 3:04 PM (Manila time).");
+    expect(within(card).getByRole("link", { name: "View my bonuses" })).toHaveAttribute("href", "/account?tab=bonuses");
+    expect(screen.queryByTestId("wheel-claimed")).toBeNull();
+    await waitFor(() => expect(screen.getByTestId("wheel-spin")).toBeDisabled()); // spunToday: it is the day's spin
+    expect(screen.queryByTestId("wheel-result")).toBeNull(); // the card is the result; no second, contradicting one
+    expect(await screen.findByRole("timer")).toBeInTheDocument();
+    expect(claims).toHaveBeenCalledOnce();
+  });
+
+  it("a waiting prize is credited without the player: coming back to the tab reads the wheel and shows it added", async () => {
+    let credited = false;
+    const waitingSpin = () => heldSpin(3, { outcome: "awaitingBonusSlot", creditBy: "2027-01-03T07:04:00Z" });
+    const claims = vi.fn();
+    server.use(signedIn(),
+      http.get("*/api/bonus/wheel", () => HttpResponse.json(credited
+        ? wheel("spunToday", { todaySpin: heldSpin(3, { outcome: "granted" }) })
+        : wheel("spunToday", { guestSpin: waitingSpin(), todaySpin: waitingSpin() }))),
+      http.post("*/api/bonus/wheel/guest-spin/claim", () => { claims(); return problem(409, "WHEEL_GUEST_ALREADY_CLAIMED"); }),
+    );
+    renderRoute("/lucky-wheel");
+    await screen.findByTestId("wheel-bonus-slot");
+
+    credited = true;
+    act(() => { window.dispatchEvent(new Event("focus")); });
+
+    expect(await screen.findByTestId("wheel-claimed")).toHaveTextContent("Reward claimed!");
+    expect(screen.queryByTestId("wheel-bonus-slot")).toBeNull();
+    expect(claims).not.toHaveBeenCalled();
+  });
+
   it("not a new account (409): explains, and the player's own daily spin is right there", async () => {
-    // the cookie still holds the prize, so the wheel goes on showing it `held`: it is not asked about again
-    const claims = claimWith(() => problem(409, "WHEEL_GUEST_NOT_NEW_ACCOUNT"), { keeps: true });
+    const claims = claimWith(() => problem(409, "WHEEL_GUEST_NOT_NEW_ACCOUNT"));
     renderRoute("/lucky-wheel");
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Prizes from guest spins are for new accounts only, so this one couldn’t be added to your account. Your own daily spin is right here.");

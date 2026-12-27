@@ -2742,7 +2742,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** A visitor's spin (2026-12-27): one per browser per wheel day, capped per client IP. A win is held (outcome = held) for 24 hours for an account registered after it; the same requestId, or the same browser and day, answers the same spin. 409 WHEEL_GUEST_LIMIT: guest spins are off or this network's spins are used — sign in instead. */
+        /** A visitor's spin (2026-12-27): one per browser per wheel day, capped per client IP. A win is held (outcome = held) for 24 hours for an account registered after it; the same browser and day answers the same spin, and so does the same requestId (a uuid) for a few minutes when the answer — and its cookie — never arrived. Only from the site's own pages (403 CROSS_SITE_REQUEST at the edge). 409 WHEEL_GUEST_LIMIT: guest spins are off or this network's spins are used — sign in instead. */
         post: {
             parameters: {
                 query?: never;
@@ -3995,6 +3995,8 @@ export interface components {
             /** Format: date-time */
             claimBy: unknown;
             guest: boolean;
+            /** Format: date-time */
+            creditBy: unknown;
         };
         WheelProofResponse: {
             seed: string;
@@ -4005,7 +4007,7 @@ export interface components {
             eligibleWeights: string;
         };
         /** @enum {unknown} */
-        WheelSpinOutcome: "pending" | "noPrize" | "granted" | "failed" | "awaitingGame" | "held" | "awaitingVerification" | "expired";
+        WheelSpinOutcome: "pending" | "noPrize" | "granted" | "failed" | "awaitingGame" | "held" | "awaitingVerification" | "expired" | "awaitingBonusSlot";
         /** @enum {unknown} */
         WheelPrizeType: "noPrize" | "bonusMoney" | "freeSpins";
         WheelResponse: {

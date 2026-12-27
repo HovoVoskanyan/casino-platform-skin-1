@@ -32,7 +32,7 @@ const spinOf = (position, over = {}) => {
     spinId: "0192b0a0-0000-7000-8000-0000000002aa", segmentId: s.id, segmentPosition: position, label: s.label, prizeType: s.prizeType, outcome: "granted",
     currency: "PHP", amountCents: s.amountCents, freeSpinsCount: s.freeSpinsCount, spinDay: "2026-12-27", spunAt: new Date().toISOString(),
     nextSpinAt: new Date(Date.now() + 9 * HOUR).toISOString(), replayed: false, proof: { seed: "seed", roll: 7, totalWeight: 10, eligibleWeights: "1,1,1,1,1,1,1,1" },
-    freeSpinGameIds: [], chosenGameId: null, chooseBy: null, source: "daily", claimBy: null, guest: false, ...over,
+    freeSpinGameIds: [], chosenGameId: null, chooseBy: null, source: "daily", claimBy: null, guest: false, creditBy: null, ...over,
   };
 };
 const held = (over = {}) => spinOf(5, { outcome: "held", source: "guest", guest: true, claimBy: new Date(Date.now() + 24 * HOUR).toISOString(), ...over });
@@ -50,6 +50,7 @@ const STATES = [
   } },
   { name: "finish-my-claim", wheel: () => wheel("signInRequired", { guestSpin: held({ replayed: true }) }) },
   { name: "awaiting-verification", signedIn: true, account: { ...ACCOUNT, emailVerified: false }, wheel: () => wheel("ready", { guestSpin: held({ outcome: "awaitingVerification" }) }), waitFor: "wheel-verify" },
+  { name: "awaiting-bonus-slot", signedIn: true, wheel: () => { const s = spinOf(7, { outcome: "awaitingBonusSlot", source: "guest", guest: true, claimBy: new Date(Date.now() + 24 * HOUR).toISOString(), creditBy: new Date(Date.now() + 7 * 24 * HOUR).toISOString() }); return wheel("spunToday", { guestSpin: s, todaySpin: s }); }, waitFor: "wheel-bonus-slot" },
   { name: "no-prize", wheel: () => wheel("signInRequired", { guestSpin: spinOf(2, { outcome: "noPrize", source: "guest", guest: true }) }) },
   { name: "sign-in-first", wheel: () => wheel("signInRequired", { guestSpinsEnabled: false }) },
   { name: "signed-in-ready", signedIn: true, wheel: () => wheel("ready") },
