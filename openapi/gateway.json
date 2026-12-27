@@ -1306,6 +1306,108 @@
         "security": []
       }
     },
+    "/api/v1/seo/sitemap.xml": {
+      "get": {
+        "tags": [
+          "SEO (guest)"
+        ],
+        "summary": "The skin site's sitemap: its pages, the Games page per category and provider, and every game it shows at /games/{id}/{slug}.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/seo/robots.txt": {
+      "get": {
+        "tags": [
+          "SEO (guest)"
+        ],
+        "summary": "The skin site's robots.txt: the player's own pages kept out, the sitemap named on the visitor's domain.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/seo/page": {
+      "get": {
+        "tags": [
+          "SEO (guest)"
+        ],
+        "summary": "The facts a skin-site page's head is made of for crawlers that do not run JavaScript: origin, the site's default language, the categories and providers, and ?game='s detail with its canonical /games/{id}/{slug} path (null when the skin does not show it, or the id is no game id).",
+        "parameters": [
+          {
+            "name": "game",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeoPageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
     "/api/v1/me/favourites": {
       "get": {
         "tags": [
@@ -1378,6 +1480,16 @@
           "204": {
             "description": "No Content"
           },
+          "400": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -1400,16 +1512,6 @@
           },
           "409": {
             "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Not Found",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2277,6 +2379,16 @@
               }
             }
           },
+          "400": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "409": {
             "description": "Conflict",
             "content": {
@@ -2289,16 +2401,6 @@
           },
           "502": {
             "description": "Bad Gateway",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Not Found",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2403,6 +2505,95 @@
         ]
       }
     },
+    "/api/bonus/wheel/spins/{spinId}/choose": {
+      "post": {
+        "tags": [
+          "Lucky Wheel (player)"
+        ],
+        "summary": "Choose the ONE game a multi-game free-spins prize is credited on; its spins are then assigned on that game alone. Choosing the same game again answers the credited spin.",
+        "parameters": [
+          {
+            "name": "spinId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChooseWheelGameRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WheelSpinResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "playerCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/bonus/wheel/guest-spin": {
       "post": {
         "tags": [
@@ -2479,95 +2670,6 @@
           },
           "409": {
             "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "playerCookie": []
-          },
-          {
-            "bearer": []
-          }
-        ]
-      }
-    },
-    "/api/bonus/wheel/spins/{spinId}/choose": {
-      "post": {
-        "tags": [
-          "Lucky Wheel (player)"
-        ],
-        "summary": "Choose the ONE game a multi-game free-spins prize is credited on; its spins are then assigned on that game alone. Choosing the same game again answers the credited spin.",
-        "parameters": [
-          {
-            "name": "spinId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ChooseWheelGameRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WheelSpinResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "Bad Gateway",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3927,8 +4029,7 @@
           "defaultLanguage",
           "languages",
           "defaultCurrency",
-          "currencies",
-          "realPlayMinimumCents"
+          "currencies"
         ],
         "type": "object",
         "properties": {
@@ -3949,13 +4050,53 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "SeoPageResponse": {
+        "required": [
+          "origin",
+          "language",
+          "game",
+          "gamePath",
+          "categories",
+          "providers"
+        ],
+        "type": "object",
+        "properties": {
+          "origin": {
+            "type": "string"
           },
-          "realPlayMinimumCents": {
+          "language": {
+            "type": "string"
+          },
+          "game": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LobbyGameDetailResponse"
+              }
+            ]
+          },
+          "gamePath": {
             "type": [
               "null",
-              "integer"
-            ],
-            "format": "int64"
+              "string"
+            ]
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LobbyCategoryResponse"
+            }
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LobbyProviderResponse"
+            }
           }
         }
       },
@@ -4920,6 +5061,229 @@
           }
         }
       },
+      "WheelResponse": {
+        "required": [
+          "available",
+          "state",
+          "name",
+          "currency",
+          "timeZone",
+          "nextSpinAt",
+          "serverTime",
+          "segments",
+          "todaySpin",
+          "pendingChoices",
+          "extraSpins",
+          "guestSpin",
+          "guestSpinsEnabled"
+        ],
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "state": {
+            "$ref": "#/components/schemas/WheelPlayerState"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "currency": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "timeZone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nextSpinAt": {
+            "format": "date-time"
+          },
+          "serverTime": {
+            "format": "date-time"
+          },
+          "segments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WheelSegmentResponse"
+            }
+          },
+          "todaySpin": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/WheelSpinResponse"
+              }
+            ]
+          },
+          "pendingChoices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WheelSpinResponse"
+            }
+          },
+          "extraSpins": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "guestSpin": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/WheelSpinResponse"
+              }
+            ]
+          },
+          "guestSpinsEnabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SpinWheelRequest": {
+        "required": [
+          "requestId"
+        ],
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "WheelSpinResponse": {
+        "required": [
+          "spinId",
+          "segmentId",
+          "segmentPosition",
+          "label",
+          "prizeType",
+          "outcome",
+          "currency",
+          "amountCents",
+          "freeSpinsCount",
+          "spinDay",
+          "spunAt",
+          "nextSpinAt",
+          "replayed",
+          "proof",
+          "freeSpinGameIds",
+          "chosenGameId",
+          "chooseBy",
+          "source",
+          "claimBy",
+          "guest",
+          "creditBy"
+        ],
+        "type": "object",
+        "properties": {
+          "spinId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "segmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "segmentPosition": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "label": {
+            "type": "string"
+          },
+          "prizeType": {
+            "$ref": "#/components/schemas/WheelPrizeType"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/WheelSpinOutcome"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "amountCents": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "freeSpinsCount": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "spinDay": {
+            "type": "string",
+            "format": "date"
+          },
+          "spunAt": {
+            "format": "date-time"
+          },
+          "nextSpinAt": {
+            "format": "date-time"
+          },
+          "replayed": {
+            "type": "boolean"
+          },
+          "proof": {
+            "$ref": "#/components/schemas/WheelProofResponse"
+          },
+          "freeSpinGameIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "chosenGameId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "chooseBy": {
+            "format": "date-time"
+          },
+          "source": {
+            "$ref": "#/components/schemas/WheelSpinSource"
+          },
+          "claimBy": {
+            "format": "date-time"
+          },
+          "guest": {
+            "type": "boolean"
+          },
+          "creditBy": {
+            "format": "date-time"
+          }
+        }
+      },
+      "ChooseWheelGameRequest": {
+        "required": [
+          "gameId"
+        ],
+        "type": "object",
+        "properties": {
+          "gameId": {
+            "type": "string"
+          }
+        }
+      },
       "BonusDefinitionResponse": {
         "required": [
           "id",
@@ -5068,6 +5432,123 @@
           "refused",
           "unknown",
           "awaitingLaunch"
+        ]
+      },
+      "WheelPlayerState": {
+        "enum": [
+          "unavailable",
+          "signInRequired",
+          "ready",
+          "spunToday",
+          "closedToday",
+          "ended",
+          "restricted",
+          "nothingToWin",
+          "guestReady"
+        ]
+      },
+      "WheelSegmentResponse": {
+        "required": [
+          "id",
+          "position",
+          "label",
+          "color",
+          "prizeType",
+          "amountCents",
+          "freeSpinsCount",
+          "eligible"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "position": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "label": {
+            "type": "string"
+          },
+          "color": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "prizeType": {
+            "$ref": "#/components/schemas/WheelPrizeType"
+          },
+          "amountCents": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "freeSpinsCount": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "eligible": {
+            "type": "boolean"
+          }
+        }
+      },
+      "WheelPrizeType": {
+        "enum": [
+          "noPrize",
+          "bonusMoney",
+          "freeSpins"
+        ]
+      },
+      "WheelSpinOutcome": {
+        "enum": [
+          "pending",
+          "noPrize",
+          "granted",
+          "failed",
+          "awaitingGame",
+          "held",
+          "awaitingVerification",
+          "expired",
+          "awaitingBonusSlot"
+        ]
+      },
+      "WheelProofResponse": {
+        "required": [
+          "seed",
+          "roll",
+          "totalWeight",
+          "eligibleWeights"
+        ],
+        "type": "object",
+        "properties": {
+          "seed": {
+            "type": "string"
+          },
+          "roll": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalWeight": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "eligibleWeights": {
+            "type": "string"
+          }
+        }
+      },
+      "WheelSpinSource": {
+        "enum": [
+          "daily",
+          "granted",
+          "guest"
         ]
       },
       "BonusType": {
@@ -5547,346 +6028,6 @@
             "type": "string"
           }
         }
-      },
-      "WheelSpinResponse": {
-        "required": [
-          "spinId",
-          "segmentId",
-          "segmentPosition",
-          "label",
-          "prizeType",
-          "outcome",
-          "currency",
-          "amountCents",
-          "freeSpinsCount",
-          "spinDay",
-          "spunAt",
-          "nextSpinAt",
-          "replayed",
-          "proof",
-          "freeSpinGameIds",
-          "chosenGameId",
-          "chooseBy",
-          "source",
-          "claimBy",
-          "guest",
-          "creditBy"
-        ],
-        "type": "object",
-        "properties": {
-          "spinId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "segmentId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "segmentPosition": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "label": {
-            "type": "string"
-          },
-          "prizeType": {
-            "$ref": "#/components/schemas/WheelPrizeType"
-          },
-          "outcome": {
-            "$ref": "#/components/schemas/WheelSpinOutcome"
-          },
-          "currency": {
-            "type": "string"
-          },
-          "amountCents": {
-            "type": [
-              "null",
-              "integer"
-            ],
-            "format": "int64"
-          },
-          "freeSpinsCount": {
-            "type": [
-              "null",
-              "integer"
-            ],
-            "format": "int32"
-          },
-          "spinDay": {
-            "type": "string",
-            "format": "date"
-          },
-          "spunAt": {
-            "format": "date-time"
-          },
-          "nextSpinAt": {
-            "format": "date-time"
-          },
-          "replayed": {
-            "type": "boolean"
-          },
-          "proof": {
-            "$ref": "#/components/schemas/WheelProofResponse"
-          },
-          "freeSpinGameIds": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "chosenGameId": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "chooseBy": {
-            "format": "date-time"
-          },
-          "source": {
-            "$ref": "#/components/schemas/WheelSpinSource"
-          },
-          "claimBy": {
-            "format": "date-time"
-          },
-          "guest": {
-            "type": "boolean"
-          },
-          "creditBy": {
-            "format": "date-time"
-          }
-        }
-      },
-      "WheelProofResponse": {
-        "required": [
-          "seed",
-          "roll",
-          "totalWeight",
-          "eligibleWeights"
-        ],
-        "type": "object",
-        "properties": {
-          "seed": {
-            "type": "string"
-          },
-          "roll": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "totalWeight": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "eligibleWeights": {
-            "type": "string"
-          }
-        }
-      },
-      "WheelSpinOutcome": {
-        "enum": [
-          "pending",
-          "noPrize",
-          "granted",
-          "failed",
-          "awaitingGame",
-          "held",
-          "awaitingVerification",
-          "expired",
-          "awaitingBonusSlot"
-        ]
-      },
-      "WheelPrizeType": {
-        "enum": [
-          "noPrize",
-          "bonusMoney",
-          "freeSpins"
-        ]
-      },
-      "WheelResponse": {
-        "required": [
-          "available",
-          "state",
-          "name",
-          "currency",
-          "timeZone",
-          "nextSpinAt",
-          "serverTime",
-          "segments",
-          "todaySpin",
-          "pendingChoices",
-          "extraSpins",
-          "guestSpin",
-          "guestSpinsEnabled"
-        ],
-        "type": "object",
-        "properties": {
-          "available": {
-            "type": "boolean"
-          },
-          "state": {
-            "$ref": "#/components/schemas/WheelPlayerState"
-          },
-          "name": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "currency": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "timeZone": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "nextSpinAt": {
-            "format": "date-time"
-          },
-          "serverTime": {
-            "format": "date-time"
-          },
-          "segments": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/WheelSegmentResponse"
-            }
-          },
-          "todaySpin": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/WheelSpinResponse"
-              }
-            ]
-          },
-          "pendingChoices": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/WheelSpinResponse"
-            }
-          },
-          "extraSpins": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "guestSpin": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/WheelSpinResponse"
-              }
-            ]
-          },
-          "guestSpinsEnabled": {
-            "type": "boolean"
-          }
-        }
-      },
-      "WheelSegmentResponse": {
-        "required": [
-          "id",
-          "position",
-          "label",
-          "color",
-          "prizeType",
-          "amountCents",
-          "freeSpinsCount",
-          "eligible"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "position": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "label": {
-            "type": "string"
-          },
-          "color": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "prizeType": {
-            "$ref": "#/components/schemas/WheelPrizeType"
-          },
-          "amountCents": {
-            "type": [
-              "null",
-              "integer"
-            ],
-            "format": "int64"
-          },
-          "freeSpinsCount": {
-            "type": [
-              "null",
-              "integer"
-            ],
-            "format": "int32"
-          },
-          "eligible": {
-            "type": "boolean"
-          }
-        }
-      },
-      "WheelPlayerState": {
-        "enum": [
-          "unavailable",
-          "signInRequired",
-          "ready",
-          "spunToday",
-          "closedToday",
-          "ended",
-          "restricted",
-          "nothingToWin",
-          "guestReady"
-        ]
-      },
-      "ChooseWheelGameRequest": {
-        "required": [
-          "gameId"
-        ],
-        "type": "object",
-        "properties": {
-          "gameId": {
-            "type": "string"
-          }
-        }
-      },
-      "SpinWheelRequest": {
-        "required": [
-          "requestId"
-        ],
-        "type": "object",
-        "properties": {
-          "requestId": {
-            "type": [
-              "null",
-              "string"
-            ]
-          }
-        }
-      },
-      "WheelSpinSource": {
-        "enum": [
-          "daily",
-          "granted",
-          "guest"
-        ]
       }
     },
     "securitySchemes": {

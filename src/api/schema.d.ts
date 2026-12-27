@@ -1612,6 +1612,143 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/seo/sitemap.xml": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The skin site's sitemap: its pages, the Games page per category and provider, and every game it shows at /games/{id}/{slug}. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/xml": string;
+                    };
+                };
+                /** @description Not Found */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seo/robots.txt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The skin site's robots.txt: the player's own pages kept out, the sitemap named on the visitor's domain. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+                /** @description Not Found */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seo/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The facts a skin-site page's head is made of for crawlers that do not run JavaScript: origin, the site's default language, the categories and providers, and ?game='s detail with its canonical /games/{id}/{slug} path (null when the skin does not show it, or the id is no game id). */
+        get: {
+            parameters: {
+                query?: {
+                    game?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SeoPageResponse"];
+                    };
+                };
+                /** @description Not Found */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/favourites": {
         parameters: {
             query?: never;
@@ -2733,6 +2870,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/bonus/wheel/spins/{spinId}/choose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Choose the ONE game a multi-game free-spins prize is credited on; its spins are then assigned on that game alone. Choosing the same game again answers the credited spin. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    spinId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ChooseWheelGameRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WheelSpinResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Bad Gateway */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/bonus/wheel/guest-spin": {
         parameters: {
             query?: never;
@@ -2821,84 +3036,6 @@ export interface paths {
                 };
                 /** @description Conflict */
                 409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/bonus/wheel/spins/{spinId}/choose": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Choose the ONE game a multi-game free-spins prize is credited on; its spins are then assigned on that game alone. Choosing the same game again answers the credited spin. */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    spinId: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["ChooseWheelGameRequest"];
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["WheelSpinResponse"];
-                    };
-                };
-                /** @description Bad Request */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description Forbidden */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description Conflict */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/problem+json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-                /** @description Bad Gateway */
-                502: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -3538,8 +3675,14 @@ export interface components {
             languages: string[];
             defaultCurrency: string;
             currencies: string[];
-            /** Format: int64 */
-            realPlayMinimumCents: null | number;
+        };
+        SeoPageResponse: {
+            origin: string;
+            language: string;
+            game: null | components["schemas"]["LobbyGameDetailResponse"];
+            gamePath: null | string;
+            categories: components["schemas"]["LobbyCategoryResponse"][];
+            providers: components["schemas"]["LobbyProviderResponse"][];
         };
         LobbyGameResponse: {
             /** Format: uuid */
@@ -3802,6 +3945,64 @@ export interface components {
             freeBetId: string;
             currency: string;
         };
+        WheelResponse: {
+            available: boolean;
+            state: components["schemas"]["WheelPlayerState"];
+            name: null | string;
+            currency: null | string;
+            timeZone: null | string;
+            /** Format: date-time */
+            nextSpinAt: unknown;
+            /** Format: date-time */
+            serverTime: unknown;
+            segments: components["schemas"]["WheelSegmentResponse"][];
+            todaySpin: null | components["schemas"]["WheelSpinResponse"];
+            pendingChoices: components["schemas"]["WheelSpinResponse"][];
+            /** Format: int32 */
+            extraSpins: number;
+            guestSpin: null | components["schemas"]["WheelSpinResponse"];
+            guestSpinsEnabled: boolean;
+        };
+        SpinWheelRequest: {
+            requestId: null | string;
+        };
+        WheelSpinResponse: {
+            /** Format: uuid */
+            spinId: string;
+            /** Format: uuid */
+            segmentId: string;
+            /** Format: int32 */
+            segmentPosition: number;
+            label: string;
+            prizeType: components["schemas"]["WheelPrizeType"];
+            outcome: components["schemas"]["WheelSpinOutcome"];
+            currency: string;
+            /** Format: int64 */
+            amountCents: null | number;
+            /** Format: int32 */
+            freeSpinsCount: null | number;
+            /** Format: date */
+            spinDay: string;
+            /** Format: date-time */
+            spunAt: unknown;
+            /** Format: date-time */
+            nextSpinAt: unknown;
+            replayed: boolean;
+            proof: components["schemas"]["WheelProofResponse"];
+            freeSpinGameIds: string[];
+            chosenGameId: null | string;
+            /** Format: date-time */
+            chooseBy: unknown;
+            source: components["schemas"]["WheelSpinSource"];
+            /** Format: date-time */
+            claimBy: unknown;
+            guest: boolean;
+            /** Format: date-time */
+            creditBy: unknown;
+        };
+        ChooseWheelGameRequest: {
+            gameId: string;
+        };
         BonusDefinitionResponse: {
             /** Format: uuid */
             id: string;
@@ -3842,6 +4043,36 @@ export interface components {
         PlayerFreeBetStatus: "active" | "fullyUsed" | "expired" | "cancelled";
         /** @enum {unknown} */
         FreeRoundsAssignmentOutcome: "assigned" | "refused" | "unknown" | "awaitingLaunch";
+        /** @enum {unknown} */
+        WheelPlayerState: "unavailable" | "signInRequired" | "ready" | "spunToday" | "closedToday" | "ended" | "restricted" | "nothingToWin" | "guestReady";
+        WheelSegmentResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            position: number;
+            label: string;
+            color: null | string;
+            prizeType: components["schemas"]["WheelPrizeType"];
+            /** Format: int64 */
+            amountCents: null | number;
+            /** Format: int32 */
+            freeSpinsCount: null | number;
+            eligible: boolean;
+        };
+        /** @enum {unknown} */
+        WheelPrizeType: "noPrize" | "bonusMoney" | "freeSpins";
+        /** @enum {unknown} */
+        WheelSpinOutcome: "pending" | "noPrize" | "granted" | "failed" | "awaitingGame" | "held" | "awaitingVerification" | "expired" | "awaitingBonusSlot";
+        WheelProofResponse: {
+            seed: string;
+            /** Format: int64 */
+            roll: number;
+            /** Format: int64 */
+            totalWeight: number;
+            eligibleWeights: string;
+        };
+        /** @enum {unknown} */
+        WheelSpinSource: "daily" | "granted" | "guest";
         /** @enum {unknown} */
         BonusType: "welcome" | "reload" | "cashback" | "freeSpins";
         /** @enum {unknown} */
@@ -3964,94 +4195,6 @@ export interface components {
             expiresAt: string;
             sessionId: string;
         };
-        WheelSpinResponse: {
-            /** Format: uuid */
-            spinId: string;
-            /** Format: uuid */
-            segmentId: string;
-            /** Format: int32 */
-            segmentPosition: number;
-            label: string;
-            prizeType: components["schemas"]["WheelPrizeType"];
-            outcome: components["schemas"]["WheelSpinOutcome"];
-            currency: string;
-            /** Format: int64 */
-            amountCents: null | number;
-            /** Format: int32 */
-            freeSpinsCount: null | number;
-            /** Format: date */
-            spinDay: string;
-            /** Format: date-time */
-            spunAt: unknown;
-            /** Format: date-time */
-            nextSpinAt: unknown;
-            replayed: boolean;
-            proof: components["schemas"]["WheelProofResponse"];
-            freeSpinGameIds: string[];
-            chosenGameId: null | string;
-            /** Format: date-time */
-            chooseBy: unknown;
-            source: components["schemas"]["WheelSpinSource"];
-            /** Format: date-time */
-            claimBy: unknown;
-            guest: boolean;
-            /** Format: date-time */
-            creditBy: unknown;
-        };
-        WheelProofResponse: {
-            seed: string;
-            /** Format: int64 */
-            roll: number;
-            /** Format: int64 */
-            totalWeight: number;
-            eligibleWeights: string;
-        };
-        /** @enum {unknown} */
-        WheelSpinOutcome: "pending" | "noPrize" | "granted" | "failed" | "awaitingGame" | "held" | "awaitingVerification" | "expired" | "awaitingBonusSlot";
-        /** @enum {unknown} */
-        WheelPrizeType: "noPrize" | "bonusMoney" | "freeSpins";
-        WheelResponse: {
-            available: boolean;
-            state: components["schemas"]["WheelPlayerState"];
-            name: null | string;
-            currency: null | string;
-            timeZone: null | string;
-            /** Format: date-time */
-            nextSpinAt: unknown;
-            /** Format: date-time */
-            serverTime: unknown;
-            segments: components["schemas"]["WheelSegmentResponse"][];
-            todaySpin: null | components["schemas"]["WheelSpinResponse"];
-            pendingChoices: components["schemas"]["WheelSpinResponse"][];
-            /** Format: int32 */
-            extraSpins: number;
-            guestSpin: null | components["schemas"]["WheelSpinResponse"];
-            guestSpinsEnabled: boolean;
-        };
-        WheelSegmentResponse: {
-            /** Format: uuid */
-            id: string;
-            /** Format: int32 */
-            position: number;
-            label: string;
-            color: null | string;
-            prizeType: components["schemas"]["WheelPrizeType"];
-            /** Format: int64 */
-            amountCents: null | number;
-            /** Format: int32 */
-            freeSpinsCount: null | number;
-            eligible: boolean;
-        };
-        /** @enum {unknown} */
-        WheelPlayerState: "unavailable" | "signInRequired" | "ready" | "spunToday" | "closedToday" | "ended" | "restricted" | "nothingToWin" | "guestReady";
-        ChooseWheelGameRequest: {
-            gameId: string;
-        };
-        SpinWheelRequest: {
-            requestId: null | string;
-        };
-        /** @enum {unknown} */
-        WheelSpinSource: "daily" | "granted" | "guest";
     };
     responses: never;
     parameters: never;
