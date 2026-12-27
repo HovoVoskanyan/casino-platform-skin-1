@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { toApiError } from "@/api/problem";
 import { Button, Spinner } from "@/components/ui/button";
@@ -8,63 +9,101 @@ import { SpinsHowTo } from "@/features/bonus/spins-how-to";
 import { SectionTitle } from "@/components/ui/section-title";
 import { cn } from "@/lib/utils";
 import { authDialog } from "@/features/auth/auth-dialog-state";
+import { useSession } from "@/features/auth/session";
 import { supportPanel } from "@/features/support/support-store";
 import { useGame } from "@/features/lobby/api";
-import { instant, newSpinRequestId, spinGameId, useRefreshWheel, useSpinWheel, useWheel, type Wheel, type WheelSpin, type WheelState } from "./api";
+import { instant, newSpinRequestId, spinGameId, useClaimGuestSpin, useGuestSpinWheel, useRefreshWheel, useSpinWheel, useWheel, wheelQuery, type Wheel, type WheelSpin } from "./api";
 import { formatCountdown, useCountdown } from "./countdown";
-import { indexOfSpin, prizeText, resultCopy, zoneCity, type ResultCopy } from "./copy";
+import { formatInstant, indexOfSpin, prizeText, resultCopy, zoneCity, type ResultCopy } from "./copy";
 import { ChoiceCard, PendingChoices, PlayNow } from "./game-choice";
-import { GOLD_CTA, QUIET_LINK } from "./styles";
+import { ClaimExpired, FinishClaim, PrizeSheet, Unconfirmed, VerifyEmail } from "./guest-claim";
+import { guestHold, pendingSpin } from "./guest-hold";
+import { InstallBlock, InstallLink } from "./install-entry";
+import { GOLD_CTA, QUIET_LINK, SPIN_CTA, SPIN_CTA_OFF, TEXT_LINK } from "./styles";
 import { useWheelMotion } from "./use-wheel-motion";
 import { WheelGraphic } from "./wheel-graphic";
 
 const RETURN_TO = "/lucky-wheel";
 
+/** Which campaign the visitor came for (`?intent=`): the wheel first (the default), or the web app first. */
+export type WheelIntent = "wheel" | "app";
+
 /**
- * The Lucky Wheel page (bottom nav → /lucky-wheel): one free spin a day on the skin's wheel. Bonus decides
- * everything — what is on the wheel, whether this player may spin, which slice they land on — and the page shows it:
- * the wheel in the design's dialog card with the Spin in its hub, the prize, and how long until the next one. Free
- * spins won on several games wait for the player to pick one (owner 2026-10-16): today's under the wheel, earlier
- * days' above the wheel — shown even while the wheel is off, so a prize is never stranded.
+ * The Lucky Wheel page (bottom nav → /lucky-wheel), rebuilt to the 2026-12 handoff under the owner's decisions of
+ * 2026-12-27. One free spin a day, inside the site's Shell: the headline and what it costs (nothing), the drawn wheel
+ * with the ChoCho mark in its hub, ONE burgundy Spin under it (a tap on the wheel is the same tap), what a guest must
+ * know before spinning, a small install link, the rules. From 900px (and on a phone on its side) the actions sit
+ * left and the wheel right. `?intent=app` puts the gold install block first and changes nothing else.
+ *
+ * Bonus decides everything — what is on the wheel, who may spin, where it lands, what a guest's held prize becomes —
+ * and the page shows it. A guest may spin; a prize is held 24 hours for a NEW account with a confirmed email. Free
+ * spins on several games still wait for the player to pick one (owner 2026-10-16), shown even while the wheel is off.
  */
-export function LuckyWheel() {
+export function LuckyWheel({ intent = "wheel" }: { intent?: WheelIntent }) {
   const { t } = useTranslation();
   const wheel = useWheel();
   const data = wheel.data;
+  const title = data?.name?.trim() || t("wheel.title");
 
   let body: ReactNode;
-  if (wheel.isPending) body = <WheelSkeleton />;
+  if (wheel.isPending) body = <Hero title={title} summary={t("wheel.subtitle")} wheel={<WheelSkeleton />}><span role="status" aria-busy="true" className="sr-only">{t("wheel.loading")}</span></Hero>;
   else if (!data) {
     body = (
-      <div className="flex w-full flex-col items-center gap-4">
-        <Notice tone="error" className="w-full max-w-[420px]">{t("wheel.loadFailed")}</Notice>
+      <Hero title={title}>
+        <Notice tone="error" className="w-full">{t("wheel.loadFailed")}</Notice>
         <Button variant="secondary" className="min-h-11" onClick={() => void wheel.refetch()} loading={wheel.isFetching}>{t("wheel.retry")}</Button>
-      </div>
+      </Hero>
     );
-  } else if (isResting(data)) body = <Resting data={data} />;
-  else body = <WheelPlay data={data} />;
-
-  // today's prize is offered under the wheel itself; the list above holds the rest
-  const exclude = data && !isResting(data) ? data.todaySpin?.spinId : null;
+  } else if (isResting(data)) body = <Hero title={title}><Resting data={data} /></Hero>;
+  else body = <WheelPlay data={data} title={title} intent={intent} />;
 
   return (
     <>
+      {intent === "app" ? <InstallBlock /> : null}
       <section
         aria-labelledby="lucky-wheel-title"
-        className="relative flex flex-col items-center gap-[18px] overflow-hidden rounded-[22px] border border-[rgba(255,201,60,.4)] bg-[linear-gradient(160deg,#2c1050,#150726)] px-4 pt-6 pb-7 shadow-[0_24px_60px_rgba(6,3,11,.6)] min-[600px]:px-7 min-[600px]:pt-7 short:gap-3 short:pt-4 short:pb-5"
+        className="relative flex flex-col items-center gap-[18px] overflow-hidden rounded-[22px] border border-[rgba(201,160,255,.28)] bg-[radial-gradient(120%_70%_at_50%_0%,#3a1263_0%,#210b39_55%,#180725_100%)] px-4 pt-5 pb-6 shadow-[0_24px_60px_rgba(6,3,11,.6)] [@media(max-height:620px)]:pt-3 min-[600px]:px-7 min-[600px]:pt-7 min-[900px]:px-10 min-[900px]:py-10 short:gap-3 short:pt-4 short:pb-4"
       >
-        <span aria-hidden className="pointer-events-none absolute -top-24 left-1/2 h-[260px] w-[420px] -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(255,201,60,.16)_0%,transparent_70%)]" />
-        <div className="relative flex flex-col items-center gap-1 text-center">
-          <h1 id="lucky-wheel-title" className="m-0 text-[24px] leading-[1.15] font-extrabold tracking-[-0.4px] text-cc-ink min-[600px]:text-[28px] short:text-[21px]">{data?.name?.trim() || t("wheel.title")}</h1>
-          <p className="m-0 text-[13.5px] leading-[1.5] font-medium text-pretty text-cc-lavender short:hidden">{t("wheel.subtitle")}</p>
-        </div>
-        {data ? <div className="relative w-full max-w-[720px] empty:hidden"><PendingChoices data={data} exclude={exclude} /></div> : null}
-        <div className="relative w-full">{body}</div>
+        {/* earlier days' prizes still waiting for a game; while the wheel is up it lists them itself, minus the one under it */}
+        {data && isResting(data) ? <div className="relative w-full max-w-[720px] empty:hidden"><PendingChoices data={data} /></div> : null}
+        {body}
       </section>
-      <Rules timeZone={data?.timeZone} />
+      <Rules timeZone={data?.timeZone} guests={!!data?.guestSpinsEnabled} />
     </>
   );
 }
+
+/**
+ * The hero's layout: headline, wheel, actions — stacked and centred on a phone; from 900px wide, and on a phone on
+ * its side (`duo`), the headline and actions are the left column and the wheel the right. The DOM order is the
+ * reading order either way. `lead` sits between the headline and the wheel: a claim must not start under the fold.
+ */
+function Hero({ title, summary, wheel, wheelHidden = false, lead, children }: {
+  title: string;
+  summary?: string;
+  wheel?: ReactNode;
+  /** The wheel stays mounted (it keeps its place) but is not shown: a guest's saved prize takes its room (frame 04). */
+  wheelHidden?: boolean;
+  /** What must be seen before the wheel: where a guest's prize stands. Announced when it appears. */
+  lead?: ReactNode;
+  children: ReactNode;
+}) {
+  const two = !!wheel && !wheelHidden;
+  return (
+    <div className={cn("relative grid w-full grid-cols-1 justify-items-center gap-y-4 text-center [@media(max-height:620px)]:gap-y-[10px] short:gap-y-2", two ? "duo:grid-cols-[minmax(0,1fr)_auto] duo:grid-rows-[1fr_auto_1fr] duo:items-center duo:justify-items-start duo:gap-x-10 duo:text-left short:gap-x-6" : null)}>
+      <div className={cn("flex max-w-[480px] flex-col gap-[6px]", two ? "duo:col-start-1 duo:row-start-1 duo:self-end" : null)}>
+        <h1 id="lucky-wheel-title" className="m-0 text-[28px] leading-[1.12] font-extrabold tracking-[-0.6px] text-balance text-[#ffdc79] [@media(max-height:620px)]:text-[24px] min-[900px]:text-[44px] min-[900px]:tracking-[-1.2px] min-[900px]:text-cc-ink short:text-[22px]">{title}</h1>
+        {summary ? <p data-testid="wheel-summary" className="m-0 text-[14.5px] leading-[1.5] font-medium text-pretty text-[#e5d5f7] [@media(max-height:620px)]:text-[13px] [@media(max-height:620px)]:leading-[1.35] min-[900px]:text-[16px] short:text-[13px]">{summary}</p> : null}
+      </div>
+      <div role="status" aria-live="polite" className={cn("flex w-full max-w-[420px] min-w-0 flex-col items-center gap-3 empty:hidden", two ? "duo:col-start-1 duo:row-start-2 duo:items-start" : null)}>{lead}</div>
+      {wheel ? <div className={cn("relative flex flex-none flex-col items-center", wheelHidden ? "hidden" : "duo:col-start-2 duo:row-span-3 duo:row-start-1 duo:self-center")}>{wheel}</div> : null}
+      <div className={cn("flex w-full max-w-[420px] min-w-0 flex-col items-center gap-3 empty:hidden short:gap-2", two ? "duo:col-start-1 duo:row-start-3 duo:items-start duo:self-start" : null)}>{children}</div>
+    </div>
+  );
+}
+
+/** The wheel's size: 232–278px on a phone, 400px beside the actions, and no taller than a phone on its side allows. */
+const WHEEL_SIZE = "[@media(max-height:620px)]:w-[min(278px,62vw)] min-[900px]:w-[400px] short:w-[min(210px,58vh)]!";
 
 /** States with no wheel to play: switched off, ended, this player barred — or a wheel with no slices. */
 function isResting(data: Wheel): boolean {
@@ -73,19 +112,11 @@ function isResting(data: Wheel): boolean {
 }
 
 function WheelSkeleton() {
-  const { t } = useTranslation();
   return (
-    <div role="status" aria-busy="true" className="flex w-full flex-col items-center gap-[18px] short:flex-row short:justify-center short:gap-8">
-      <span className="sr-only">{t("wheel.loading")}</span>
-      <span aria-hidden className="relative flex aspect-square w-[min(280px,64vw)] animate-pulse items-center justify-center rounded-full border-[8px] border-[rgba(255,201,60,.35)] bg-cc-surface-raised short:w-[min(230px,52vh)]">
-        {/* the hub, empty while loading: never a Spin that might not be there */}
-        <span className="aspect-square w-[32%] rounded-full border-[3px] border-[rgba(255,201,60,.45)] bg-[#2c1050]" />
-      </span>
-      <span aria-hidden className="flex w-full max-w-[360px] flex-col items-center gap-3">
-        <span className="h-4 w-4/5 animate-pulse rounded-full bg-cc-surface-raised" />
-        <span className="h-4 w-3/5 animate-pulse rounded-full bg-cc-surface-raised" />
-      </span>
-    </div>
+    <span aria-hidden className={cn("relative flex aspect-square w-[min(278px,72vw)] animate-pulse items-center justify-center rounded-full border-[12px] border-[rgba(255,201,60,.35)] bg-cc-surface-raised", WHEEL_SIZE)}>
+      {/* the hub, empty while loading — and no Spin under it that might not be there */}
+      <span className="aspect-square w-[24%] rounded-full border-[3px] border-[rgba(255,201,60,.45)] bg-[#2c1050]" />
+    </span>
   );
 }
 
@@ -111,100 +142,130 @@ function Resting({ data }: { data: Wheel }) {
 
 type Phase = "idle" | "waiting" | "landing";
 
-/** What the hub says and does (owner 2026-10-16: the hub IS the Spin — "Spin" while a spin is there, "Spun" after). */
-type HubKind = "spin" | "signIn" | "spinning" | "spun" | "closed" | "locked" | "ended";
+/** What the button under the wheel says and does: the one Spin, or why there is none (these lived on the hub until 2026-12-27). */
+type ButtonKind = "spin" | "signIn" | "spinning" | "spun" | "closed" | "locked";
 
-function hubKind(state: WheelState, spinning: boolean): HubKind {
+/** A one-line notice under the button. */
+type Flash = "notAvailable" | "generic" | "guestLimit" | "noSpin" | "notNew" | "alreadyClaimed" | "claimFailed" | "credited" | null;
+
+/** A guest's prize on its way to an account: held, waiting for a confirmed email, or timed out. */
+const inClaim = (s: WheelSpin | null | undefined): boolean => !!s && (s.outcome === "held" || s.outcome === "awaitingVerification" || s.outcome === "expired");
+
+function buttonKind(data: Wheel, spinning: boolean): ButtonKind {
   if (spinning) return "spinning";
-  switch (state) {
-    case "ready": return "spin";
+  switch (data.state) {
+    case "ready":
+    case "guestReady": return "spin";
     case "signInRequired": return "signIn";
     case "spunToday": return "spun";
     case "nothingToWin": return "locked";
-    case "ended": return "ended";
-    default: return "closed"; // closedToday (unavailable / restricted never show the wheel)
+    default: return "closed"; // closedToday (unavailable / ended / restricted never show the wheel)
   }
 }
 
 /**
- * The wheel's hub as a real button over the centre (it does not turn with the wheel): gold and pulsing when a spin is
- * there, the wheel's purple with gold words when not — disabled, and named for what it means ("Spun", "Closed"…).
- * It scales with the wheel (a size container), never under 44px, and its words fit a 320px phone and a phone on its
- * side. While the wheel turns it stays focused but inert (aria-disabled) so a keyboard user keeps their place.
+ * The one Spin, under the wheel (owner 2026-12-27): burgundy while there is something to tap for, the page's purple
+ * and disabled when not — named for why ("Spun today", "Closed today"…). While the wheel turns it stays focused but
+ * inert (aria-disabled) so a keyboard user keeps their place.
  */
-function Hub({ kind, onSpin, hubRef }: { kind: HubKind; onSpin: () => void; hubRef: React.Ref<HTMLButtonElement> }) {
+function SpinButton({ kind, onSpin, buttonRef }: { kind: ButtonKind; onSpin: () => void; buttonRef: React.Ref<HTMLButtonElement> }) {
   const { t } = useTranslation();
   const live = kind === "spin" || kind === "signIn";
-  const label =
-    kind === "spin" ? t("wheel.spinLabel")
-      : kind === "signIn" ? t("wheel.signInToSpinLabel")
-        : kind === "spinning" ? t("wheel.spinning")
-          : t(`wheel.hub.${kind}Label`);
+  const label = kind === "spin" ? t("wheel.spin") : kind === "signIn" ? t("wheel.signInToSpin") : kind === "spinning" ? t("wheel.spinning") : t(`wheel.button.${kind}`);
   return (
     <button
-      ref={hubRef}
+      ref={buttonRef}
       type="button"
-      data-testid="wheel-hub"
+      data-testid="wheel-spin"
       data-kind={kind}
       onClick={live ? onSpin : undefined}
       disabled={!live && kind !== "spinning"}
       aria-disabled={kind === "spinning" || undefined}
       aria-busy={kind === "spinning" || undefined}
-      aria-label={label}
-      className={cn(
-        "absolute top-1/2 left-1/2 z-[3] flex aspect-square w-[31%] min-w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-[3px] border-cc-gold p-[3px] text-center text-[clamp(11px,6.3cqw,17px)] leading-[1.02] font-extrabold tracking-[-0.3px] text-balance shadow-[0_4px_14px_rgba(0,0,0,.6)] [overflow-wrap:anywhere]",
-        "focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-white",
-        live || kind === "spinning"
-          ? "bg-[image:var(--cc-gold-cta)] text-[#2c1400] transition-[filter,scale] hover:brightness-105 active:scale-95"
-          : "cursor-default bg-[#2c1050] text-[#ffd98a]",
-      )}
+      className={live || kind === "spinning" ? SPIN_CTA : SPIN_CTA_OFF}
     >
-      {live ? <span aria-hidden className="pointer-events-none absolute -inset-[3px] animate-cc-ring rounded-full border-2 border-cc-gold" /> : null}
-      {kind === "spinning" ? <Spinner className="h-[38%] w-[38%] border-[3px]" /> : <span aria-hidden>{t(`wheel.hub.${kind === "signIn" ? "spin" : kind}`)}</span>}
+      {kind === "spinning" ? <Spinner className="h-5 w-5 border-[3px]" /> : null}
+      {label}
     </button>
   );
 }
 
-/** The wheel itself with the Spin in its hub, and whatever today holds: the prize, the countdown, or why there is nothing to spin. */
-function WheelPlay({ data }: { data: Wheel }) {
-  const { t } = useTranslation();
+/**
+ * The wheel, its one Spin and whatever today holds: the prize, the countdown, why there is nothing to spin — and, for
+ * a guest's prize, where its claim stands. The button and a tap on the wheel are the same handler behind one lock, so
+ * two taps are one request; every request carries the tap's id, and a tap whose answer never came shows "Check
+ * result", which reads what exists and never draws again.
+ */
+function WheelPlay({ data, title, intent }: { data: Wheel; title: string; intent: WheelIntent }) {
+  const { t, i18n } = useTranslation();
+  const { signedIn } = useSession();
+  const qc = useQueryClient();
   const spinner = useSpinWheel();
+  const guestSpinner = useGuestSpinWheel();
+  const claimer = useClaimGuestSpin();
   const refresh = useRefreshWheel();
   const motion = useWheelMotion();
   const [phase, setPhase] = useState<Phase>("idle");
   const [result, setResult] = useState<WheelSpin | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [flash, setFlash] = useState<Flash>(null);
   // the prize whose game the player has tried to pick: its card stays up (with the outcome) after the wheel is re-read
   const [actedOn, setActedOn] = useState<string | null>(null);
+  // a spin was sent and no answer came: nothing is known until the wheel is read again
+  const [unknown, setUnknown] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [sheet, setSheet] = useState(false);
+  const [claimIssue, setClaimIssue] = useState<"expired" | "unknown" | null>(null);
+  // the server refused this account the held prize: a wheel read that still shows it "held" is not asked about again
+  const [refused, setRefused] = useState(false);
+  const [stillUnverified, setStillUnverified] = useState(false);
   const busy = useRef(false);
   const landed = useRef<string | null>(null);
   const placedFor = useRef<number | null>(null);
   // a tap whose answer never came keeps its id, so tapping again replays that spin instead of spending another
   const unanswered = useRef<string | null>(null);
+  // the latest spin the wheel showed when the unanswered tap went out: a newer one is that tap's spin
+  const baseline = useRef<string | null>(null);
+  const claimAsked = useRef(false);
   const resultRef = useRef<HTMLDivElement>(null);
-  const hubRef = useRef<HTMLButtonElement>(null);
+  const spinRef = useRef<HTMLButtonElement>(null);
+  const finishRef = useRef<HTMLButtonElement>(null);
+  const checkRef = useRef<HTMLButtonElement>(null);
 
   const segments = data.segments;
   const n = segments.length;
   const today = data.todaySpin ?? null;
+  const gs = data.guestSpin;
+  const canSpin = data.state === "ready" || data.state === "guestReady";
+  const day = String(data.nextSpinAt ?? "");
+
+  // A guest's prize in a claim state: the wheel's word on it, else this visit's spin until the wheel has it too.
+  const claimed = (inClaim(gs) ? gs : inClaim(result) ? result : null) ?? null;
+  const claimSpin = signedIn && refused && claimed?.outcome === "held" ? null : claimed;
+  const held = claimSpin?.outcome === "held";
+  // A guest's miss today: shown until they may spin again.
+  const guestMiss = !signedIn && gs?.outcome === "noPrize" && !canSpin ? gs : null;
   // this visit's spin, until the wheel re-read has it too (then bonus's latest word on it: e.g. credited on a game)
-  const shown = result && today?.spinId !== result.spinId ? result : today;
+  const fresh = result && !inClaim(result) ? result : null;
+  const settled = today ?? guestMiss;
+  const shown = fresh && settled?.spinId !== fresh.spinId ? fresh : settled;
   const extra = data.extraSpins;
 
-  // Where the wheel rests when nothing is spinning: on today's latest slice (a reload after a spin), else on slice 0.
+  // Where the wheel rests when nothing is spinning: on the latest slice (a reload after a spin), else on slice 0.
   // Never under a spin in flight, and never back onto a slice it has just animated to (the refetch after a spin).
+  const anchor = today ?? guestMiss ?? (inClaim(gs) ? gs : null);
   useLayoutEffect(() => {
     if (busy.current || n === 0) return;
-    if (today ? landed.current === today.spinId && placedFor.current === n : placedFor.current === n) return;
-    motion.rest(today ? Math.max(0, indexOfSpin(segments, today)) : 0, n);
+    if (anchor ? landed.current === anchor.spinId && placedFor.current === n : placedFor.current === n) return;
+    motion.rest(anchor ? Math.max(0, indexOfSpin(segments, anchor)) : 0, n);
     placedFor.current = n;
-    landed.current = today?.spinId ?? null;
-  }, [today, segments, n, motion]);
+    landed.current = anchor?.spinId ?? null;
+  }, [anchor, segments, n, motion]);
 
   const spinning = phase !== "idle";
-  const ready = data.state === "ready";
+  // a guest who has spun today (a miss, a prize, a prize timed out): their part is done until the next wheel day
+  const guestUsed = !signedIn && (!!guestMiss || !!fresh?.guest || (claimSpin?.outcome === "expired" && data.state !== "guestReady"));
   // the countdown to the next free daily spin: the main thing once today is used up; secondary while extra spins remain
-  const dailyUsed = data.state === "closedToday" || data.state === "spunToday" || !!shown;
+  const dailyUsed = data.state === "closedToday" || data.state === "spunToday" || (!!shown && !shown.guest) || guestUsed;
   const countdownTarget = dailyUsed ? instant(data.nextSpinAt) ?? instant(shown?.nextSpinAt) : null;
   const remaining = useCountdown(countdownTarget, data.clockOffsetMs, () => {
     // a new wheel day: yesterday's prize goes, the wheel is read again
@@ -212,21 +273,129 @@ function WheelPlay({ data }: { data: Wheel }) {
     void refresh();
   });
 
+  // A guest's held prize is remembered in this browser, so the first sign-in after it asks for it (guest-hold.ts).
+  // A wheel read with no guest spin proves nothing (it may be the signed-in read racing the session): only a guest
+  // spin that is plainly not held lets go of it.
+  useEffect(() => {
+    if (signedIn || !gs) return;
+    if (gs.outcome === "held") guestHold.remember(gs);
+    else guestHold.forget();
+  }, [signedIn, gs]);
+
+  /**
+   * Bind the browser's held prize to the account that has just signed in — asked ONCE per sign-in. The server
+   * decides: credited, waiting for a confirmed email, not a new account, expired, already claimed, nothing held.
+   * No answer (network, 5xx) leaves it unknown, with "Check result" to ask again; a claim never spins.
+   */
+  const claimAsync = claimer.mutateAsync;
+  const runClaim = useCallback(async () => {
+    const key = wheelQuery().queryKey;
+    try {
+      const s = await claimAsync();
+      guestHold.forget();
+      qc.setQueryData(key, (w) => (w ? { ...w, guestSpin: s.outcome === "awaitingVerification" ? s : null } : w));
+      setClaimIssue(null);
+      setRefused(false);
+      setResult(s.outcome === "awaitingVerification" ? null : s);
+    } catch (e) {
+      const err = toApiError(e);
+      if (err.status === 401) {
+        claimAsked.current = false; // the session went: the next sign-in asks again
+      } else if (err.status > 0 && err.status < 500) {
+        guestHold.forget();
+        qc.setQueryData(key, (w) => (w ? { ...w, guestSpin: null } : w));
+        setRefused(true);
+        setResult(null);
+        setClaimIssue(err.errorCode === "WHEEL_GUEST_EXPIRED" ? "expired" : null);
+        if (err.errorCode === "WHEEL_GUEST_NOT_NEW_ACCOUNT") setFlash("notNew");
+        else if (err.errorCode === "WHEEL_GUEST_ALREADY_CLAIMED") setFlash("alreadyClaimed");
+        else if (err.errorCode !== "WHEEL_GUEST_EXPIRED" && err.errorCode !== "WHEEL_GUEST_NOTHING_HELD" && err.errorCode !== "NOT_FOUND" && err.errorCode !== "PLAYER_RESTRICTED") setFlash("claimFailed");
+      } else {
+        setClaimIssue("unknown");
+      }
+    } finally {
+      setSheet(false);
+      void qc.invalidateQueries({ queryKey: key });
+    }
+  }, [claimAsync, qc]);
+
+  const heldOnWheel = gs?.outcome === "held";
+  const clockOffsetMs = data.clockOffsetMs;
+  useEffect(() => {
+    if (!signedIn) {
+      claimAsked.current = false;
+      return;
+    }
+    if (claimAsked.current) return;
+    if (!heldOnWheel && !guestHold.has(Date.now() + clockOffsetMs)) return;
+    // after this render, and once only (the flag is taken when the request goes out, so a re-run cannot double it)
+    const id = window.setTimeout(() => {
+      if (claimAsked.current) return;
+      claimAsked.current = true;
+      void runClaim();
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, [signedIn, heldOnWheel, clockOffsetMs, runClaim]);
+
+  const kind = buttonKind(data, spinning);
+  // No Spin while a prize waits to be claimed, while a spin's answer is unknown, or once a guest has had today's spin.
+  const hideSpin = unknown || held || guestUsed;
+  const tappable = unknown || (!hideSpin && (kind === "spin" || kind === "signIn"));
+
+  /** Read the wheel again after a lost answer: a spin newer than the one shown before is that tap's spin. */
+  async function check() {
+    if (busy.current) return;
+    busy.current = true;
+    setChecking(true);
+    try {
+      const now = await qc.fetchQuery({ ...wheelQuery(), staleTime: 0 });
+      const latest = (now.todaySpin ?? now.guestSpin)?.spinId ?? null;
+      if (latest && latest !== baseline.current) {
+        unanswered.current = null;
+        pendingSpin.clear();
+      } else if (now.state === "ready" || now.state === "guestReady") {
+        setFlash("noSpin"); // nothing was drawn: the next tap sends the same id again
+      }
+      setUnknown(false);
+      resultRef.current?.focus();
+    } catch {
+      // still no answer: it stays unknown, and Check result stays
+    } finally {
+      busy.current = false;
+      setChecking(false);
+    }
+  }
+
   async function spin() {
     if (busy.current) return;
+    if (unknown) {
+      void check();
+      return;
+    }
+    if (hideSpin) return;
     if (data.state === "signInRequired") {
       authDialog.open("signin", RETURN_TO);
       return;
     }
+    if (!canSpin) return;
+    const asGuest = data.state === "guestReady";
+    if (asGuest && signedIn) {
+      void refresh(); // signed in a moment ago: the wheel is about to say what this player may do
+      return;
+    }
     busy.current = true;
-    setError(null);
+    setFlash(null);
     setPhase("waiting");
     motion.startWaiting();
-    const requestId = unanswered.current ?? newSpinRequestId();
+    const requestId = unanswered.current ?? pendingSpin.read(day) ?? newSpinRequestId();
     unanswered.current = requestId;
+    pendingSpin.keep(requestId, day);
+    baseline.current = (today ?? gs)?.spinId ?? null;
+    let lost = false;
     try {
-      const s = await spinner.mutateAsync({ requestId });
+      const s = await (asGuest ? guestSpinner : spinner).mutateAsync({ requestId });
       unanswered.current = null;
+      pendingSpin.clear();
       const index = indexOfSpin(segments, s);
       if (s.replayed || index < 0) {
         // this tap's spin already existed (a retry after a lost answer, another tab): no show, just where it landed
@@ -238,82 +407,186 @@ function WheelPlay({ data }: { data: Wheel }) {
       landed.current = s.spinId;
       placedFor.current = n;
       setResult(s);
-      const focused = document.activeElement;
-      if (!focused || focused === document.body || focused === hubRef.current) resultRef.current?.focus();
+      if (asGuest && s.outcome === "held") {
+        guestHold.remember(s);
+        setSheet(true); // the sheet takes focus
+      } else {
+        const focused = document.activeElement;
+        if (!focused || focused === document.body || focused === spinRef.current) resultRef.current?.focus();
+      }
     } catch (e) {
       motion.coast();
       const err = toApiError(e);
-      // a refusal is final for this tap; a lost answer (network, 5xx) keeps its id for the next tap
-      if (err.status > 0 && err.status < 500) unanswered.current = null;
-      if (err.errorCode === "WHEEL_NOT_AVAILABLE") setError(t("wheel.error.notAvailable"));
-      else if (err.errorCode !== "PLAYER_RESTRICTED") setError(t("wheel.error.generic"));
+      if (err.status > 0 && err.status < 500) {
+        // a refusal is final for this tap
+        unanswered.current = null;
+        pendingSpin.clear();
+        if (err.errorCode === "WHEEL_NOT_AVAILABLE") setFlash("notAvailable");
+        else if (err.errorCode === "WHEEL_GUEST_LIMIT") setFlash("guestLimit");
+        else if (err.errorCode !== "PLAYER_RESTRICTED") setFlash("generic");
+      } else {
+        // a lost answer (network, 5xx): the spin may exist — say nothing about it until the wheel is read again
+        lost = true;
+        setUnknown(true);
+      }
     } finally {
       busy.current = false;
       setPhase("idle");
-      void refresh();
+      if (lost) window.setTimeout(() => checkRef.current?.focus(), 0);
+      else void refresh();
     }
   }
 
+  /** "I've confirmed": the wheel is read again — the prize gone from it means it was credited. */
+  async function checkVerified() {
+    setChecking(true);
+    setStillUnverified(false);
+    try {
+      const now = await qc.fetchQuery({ ...wheelQuery(), staleTime: 0 });
+      if (!now.guestSpin) setFlash("credited");
+      else if (now.guestSpin.outcome === "awaitingVerification") setStillUnverified(true);
+    } catch {
+      // no answer: the card stays as it is
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  const register = () => {
+    setSheet(false);
+    authDialog.open("register", RETURN_TO);
+  };
+  const signIn = () => {
+    setSheet(false);
+    authDialog.open("signin", RETURN_TO);
+  };
+
   const ineligible = segments.some((s) => !s.eligible);
   const choosing = !!shown && shown.prizeType === "freeSpins" && (shown.outcome === "awaitingGame" || actedOn === shown.spinId);
+  const zone = zoneCity(data.timeZone);
+  const nextAt = formatInstant(data.nextSpinAt ?? shown?.nextSpinAt, i18n.language, data.timeZone);
+
+  // The guest's prize and where its claim stands.
+  let claim: ReactNode = null;
+  if (spinning || unknown) claim = null;
+  else if (claimIssue === "expired" || claimSpin?.outcome === "expired") claim = <ClaimExpired />;
+  else if (claimSpin?.outcome === "awaitingVerification" && signedIn) claim = <VerifyEmail spin={claimSpin} timeZone={data.timeZone} onCheck={() => void checkVerified()} checking={checking} still={stillUnverified} />;
+  else if (claimIssue === "unknown") {
+    claim = <Unconfirmed title={t("wheel.claim.unknown.title")} body={t("wheel.claim.unknown.body")} checking={claimer.isPending} onCheck={() => { setClaimIssue(null); void runClaim(); }} />;
+  } else if (held && claimSpin) {
+    claim = signedIn
+      ? <Line>{t("wheel.claim.pending")}</Line>
+      : sheet ? null // the sheet over the wheel is saying it; the saved result takes over when it closes
+      : <FinishClaim spin={claimSpin} timeZone={data.timeZone} onRegister={register} onSignIn={signIn} finishRef={finishRef} />;
+  } else if (claimer.isPending) claim = <Line>{t("wheel.claim.pending")}</Line>;
 
   let message: ReactNode = null;
   if (spinning) message = <Line>{t("wheel.message.spinning")}</Line>;
-  else if (shown) message = <Result copy={resultCopy(t, shown)} spin={shown} brief={actedOn === shown.spinId} more={ready && extra > 0} />;
-  else if (ready) message = <Line>{t("wheel.message.ready")}</Line>;
-  else if (data.state === "signInRequired") message = <Line>{t("wheel.message.guest")}</Line>;
-  else if (data.state === "closedToday") message = <StateCopy title={t("wheel.closed.title")} body={t("wheel.closed.body")} />;
+  else if (unknown) message = <Unconfirmed title={t("wheel.unknown.title")} body={t("wheel.unknown.body")} checking={checking} onCheck={() => void check()} checkRef={checkRef} />;
+  else if (shown) {
+    const guestBody = shown.guest && shown.outcome === "noPrize" && nextAt ? (zone ? t("wheel.result.nextAt", { time: nextAt, zone }) : t("wheel.result.nextAtNoZone", { time: nextAt })) : undefined;
+    message = <Result copy={resultCopy(t, shown)} spin={shown} brief={actedOn === shown.spinId} more={data.state === "ready" && extra > 0} body={guestBody} />;
+  } else if (data.state === "closedToday") message = <StateCopy title={t("wheel.closed.title")} body={t("wheel.closed.body")} />;
   else if (data.state === "nothingToWin") message = <StateCopy title={t("wheel.nothingToWin.title")} body={t("wheel.nothingToWin.body")} />;
   else if (data.state === "spunToday") message = <Line>{t("wheel.result.comeBack")}</Line>;
 
-  // with extra spins left the hub is ready again and the daily countdown is only a footnote
-  const countdown = remaining !== null && !spinning && dailyUsed ? (ready ? "secondary" : "main") : null;
+  // with extra spins left the Spin is ready again and the daily countdown is only a footnote
+  const countdown = remaining !== null && !spinning && !unknown && !held && dailyUsed ? (canSpin ? "secondary" : "main") : null;
+  const signInFirst = !signedIn && data.state === "signInRequired" && !gs && !fresh;
+  const quiet = spinning || unknown || held || claimSpin?.outcome === "awaitingVerification" || claimer.isPending;
 
   return (
-    <div className="flex w-full flex-col items-center gap-[18px] short:flex-row short:items-center short:justify-center short:gap-8">
-      {n > 0 ? (
-        <div className="relative flex flex-none flex-col items-center">
-          <WheelGraphic segments={segments} currency={data.currency} rotorRef={motion.rotor}
-            hub={<Hub kind={hubKind(data.state, spinning)} onSpin={() => void spin()} hubRef={hubRef} />} />
-          {extra > 0 && data.state !== "signInRequired" ? (
+    <>
+    {/* the prize shown under the wheel (today's, or a guest prize just claimed) is offered there; the list holds the rest */}
+    <div className="relative w-full max-w-[720px] empty:hidden"><PendingChoices data={data} exclude={shown?.spinId ?? today?.spinId} /></div>
+    <Hero
+      title={title}
+      summary={signInFirst ? t("wheel.signInFirst.summary") : t("wheel.subtitle")}
+      lead={claim}
+      wheelHidden={held && !signedIn && !sheet && !spinning}
+      wheel={n > 0 ? (
+        <>
+          <WheelGraphic segments={segments} currency={data.currency} rotorRef={motion.rotor} onTap={tappable ? () => void spin() : undefined} className={WHEEL_SIZE} />
+          {extra > 0 && signedIn && data.state !== "signInRequired" && data.state !== "guestReady" ? (
             <p data-testid="wheel-extra" className="relative z-[3] -mt-[14px] mb-0 inline-flex items-center rounded-full border border-[rgba(44,20,0,.35)] bg-[image:var(--cc-gold-cta)] px-3 py-[5px] text-[12.5px] leading-none font-extrabold text-[#2c1400] shadow-[0_6px_16px_rgba(0,0,0,.45)]">
               {t("wheel.extraSpins", { count: extra })}
             </p>
           ) : null}
+        </>
+      ) : null}
+    >
+      <div ref={resultRef} tabIndex={-1} role="status" aria-live="polite" className="flex w-full scroll-mt-[96px] scroll-mb-[100px] flex-col items-center gap-3 outline-none empty:hidden duo:items-start">
+        {message}
+      </div>
+
+      {hideSpin ? null : <SpinButton kind={kind} onSpin={() => void spin()} buttonRef={spinRef} />}
+
+      {flash ? (
+        <Notice tone="info" role="alert" className="w-full text-left">
+          {t(`wheel.flash.${flash}`)}
+          {flash === "alreadyClaimed" || flash === "credited" ? <>{" "}<Link to="/account" search={{ tab: "bonuses" }} className="font-extrabold underline">{t("wheel.viewBonuses")}</Link></> : null}
+        </Notice>
+      ) : null}
+
+      {/* what a guest must know BEFORE the spin (owner 2026-12-27): the prize is for a new account, within 24 hours */}
+      {!signedIn && data.state === "guestReady" && !hideSpin && !spinning ? (
+        <div className="flex w-full flex-col items-center gap-0 duo:items-start">
+          <p data-testid="wheel-condition" className="m-0 text-[13.5px] leading-[1.5] font-medium text-pretty text-[#e5d5f7]">{t("wheel.guest.condition")}</p>
+          <button type="button" className={TEXT_LINK} onClick={signIn}>{t("wheel.guest.member")}</button>
+        </div>
+      ) : null}
+      {signInFirst && !spinning ? (
+        <div className="flex w-full flex-col items-center gap-0 duo:items-start">
+          <button type="button" className={TEXT_LINK} onClick={register}>{t("wheel.signInFirst.register")}</button>
+          <p className="m-0 text-[13.5px] leading-[1.5] font-medium text-pretty text-[#e5d5f7]">{t("wheel.signInFirst.note")}</p>
+        </div>
+      ) : null}
+      {guestUsed && !held && !unknown ? (
+        <div className="flex w-full flex-col items-center gap-0 duo:items-start">
+          {shown?.outcome === "noPrize" ? <p className="m-0 text-[13.5px] leading-[1.5] font-medium text-pretty text-[#e5d5f7]">{t("wheel.guest.noRegistration")}</p> : null}
+          <button type="button" className={TEXT_LINK} onClick={signIn}>{t("wheel.guest.member")}</button>
         </div>
       ) : null}
 
-      <div className="flex w-full max-w-[420px] min-w-0 flex-col items-center gap-4 text-center short:max-w-[380px] short:gap-3">
-        <div ref={resultRef} tabIndex={-1} role="status" aria-live="polite" className="flex min-h-[22px] w-full scroll-mt-[96px] scroll-mb-[100px] flex-col items-center outline-none">
-          {message}
+      {choosing && shown && !spinning ? <ChoiceCard key={shown.spinId} spin={shown} timeZone={data.timeZone} onAct={setActedOn} /> : null}
+
+      {countdown === "main" ? (
+        <div className="flex flex-col items-center gap-1 rounded-cc-lg border border-[rgba(255,201,60,.28)] bg-[rgba(255,201,60,.06)] px-5 py-3 short:py-2">
+          <span className="text-[12px] font-bold tracking-[.6px] text-cc-lavender uppercase">{t(data.state === "closedToday" && !shown ? "wheel.opensIn" : "wheel.nextSpin")}</span>
+          <span role="timer" className="tabular text-[28px] leading-[1.1] font-extrabold tracking-[.5px] text-cc-gold short:text-[24px]">{formatCountdown(remaining!)}</span>
         </div>
+      ) : countdown === "secondary" ? (
+        <p className="m-0 text-[12.5px] leading-[1.5] font-semibold text-cc-lavender">
+          {t("wheel.nextDailySpin")} <span role="timer" className="tabular font-extrabold text-cc-gold">{formatCountdown(remaining!)}</span>
+        </p>
+      ) : null}
 
-        {error ? <Notice tone="info" role="alert" className="w-full text-left">{error}</Notice> : null}
+      {!spinning && !shown && data.state === "nothingToWin" ? (
+        <Link to="/account" search={{ tab: "bonuses" }} className={QUIET_LINK}>{t("wheel.viewBonuses")}</Link>
+      ) : null}
 
-        {choosing && shown && !spinning ? <ChoiceCard key={shown.spinId} spin={shown} timeZone={data.timeZone} onAct={setActedOn} /> : null}
+      {ineligible && data.state !== "nothingToWin" && !shown && !quiet ? (
+        <p className="m-0 text-[12.5px] leading-[1.5] font-medium text-pretty text-cc-muted">{t("wheel.ineligibleNote")}</p>
+      ) : null}
 
-        {countdown === "main" ? (
-          <div className="flex flex-col items-center gap-1 rounded-cc-lg border border-[rgba(255,201,60,.28)] bg-[rgba(255,201,60,.06)] px-5 py-3 short:py-2">
-            <span className="text-[12px] font-bold tracking-[.6px] text-cc-lavender uppercase">{t(shown || data.state === "spunToday" ? "wheel.nextSpin" : "wheel.opensIn")}</span>
-            <span role="timer" className="tabular text-[28px] leading-[1.1] font-extrabold tracking-[.5px] text-cc-gold short:text-[24px]">{formatCountdown(remaining!)}</span>
-          </div>
-        ) : countdown === "secondary" ? (
-          <p className="m-0 text-[12.5px] leading-[1.5] font-semibold text-cc-lavender">
-            {t("wheel.nextDailySpin")} <span role="timer" className="tabular font-extrabold text-cc-gold">{formatCountdown(remaining!)}</span>
-          </p>
-        ) : null}
+      {/* installing is optional and never in the way of a result or a claim; the app entry has its block on top */}
+      {intent === "app" || quiet ? null : <InstallLink />}
 
-        {!spinning && !shown && data.state === "nothingToWin" ? (
-          <Link to="/account" search={{ tab: "bonuses" }} className={QUIET_LINK}>{t("wheel.viewBonuses")}</Link>
-        ) : null}
+      <PrizeList data={data} />
 
-        {ineligible && data.state !== "nothingToWin" && !shown ? (
-          <p className="m-0 text-[12.5px] leading-[1.5] font-medium text-pretty text-cc-muted">{t("wheel.ineligibleNote")}</p>
-        ) : null}
-
-        <PrizeList data={data} />
-      </div>
-    </div>
+      {claimSpin && held && !signedIn ? (
+        <PrizeSheet
+          spin={claimSpin}
+          timeZone={data.timeZone}
+          open={sheet}
+          onClose={() => setSheet(false)}
+          onRegister={register}
+          onSignIn={signIn}
+          onClosed={() => { if (authDialog.get().mode === null) finishRef.current?.focus(); }}
+        />
+      ) : null}
+    </Hero>
+    </>
   );
 }
 
@@ -340,9 +613,11 @@ const TONES: Record<ResultCopy["tone"], string> = {
 /**
  * The spin's result, announced (it sits in the page's live region). Free spins credited on a game name it, with Play
  * now. `brief` = only the headline: the choice card under it is telling the rest (the player has just picked a game).
- * `more` = extra spins remain, so a miss is not "come back tomorrow".
+ * `more` = extra spins remain, so a miss is not "come back tomorrow". `body` replaces the second line (a guest's miss
+ * names the next spin's time instead). Bonus money (frame 14) is the amount, that it is not cash, and My bonuses —
+ * where its wagering and expiry are; no game picker.
  */
-function Result({ copy, spin, brief = false, more = false }: { copy: ResultCopy; spin: WheelSpin; brief?: boolean; more?: boolean }) {
+function Result({ copy, spin, brief = false, more = false, body }: { copy: ResultCopy; spin: WheelSpin; brief?: boolean; more?: boolean; body?: string }) {
   const { t } = useTranslation();
   const gameId = !brief && copy.tone === "win" && spin.prizeType === "freeSpins" && spin.outcome === "granted" ? spinGameId(spin) : null;
   const game = useGame(gameId ?? "", !!gameId);
@@ -350,8 +625,10 @@ function Result({ copy, spin, brief = false, more = false }: { copy: ResultCopy;
   return (
     <div data-testid="wheel-result" className={cn("flex w-full animate-cc-rise flex-col items-center gap-2 rounded-cc-xl border px-4 py-4 short:gap-1 short:py-3", TONES[copy.tone])}>
       {spin.source === "granted" ? <span className="text-[11px] font-extrabold tracking-[1.1px] text-cc-lavender uppercase">{t("wheel.result.extraSpin")}</span> : null}
+      {/* a guest's prize the server has now put on the account — said only once it is recorded (never for "pending") */}
+      {spin.guest && (spin.outcome === "granted" || spin.outcome === "awaitingGame") ? <span data-testid="wheel-claimed" className="text-[11.5px] font-extrabold tracking-[1.4px] text-[#7ee2b8] uppercase">{t("wheel.claim.ok")}</span> : null}
       <h2 className={cn("m-0 text-[21px] leading-[1.25] font-extrabold tracking-[-0.3px] text-pretty", copy.tone === "none" ? "text-cc-ink" : "text-cc-gold")}>{copy.headline}</h2>
-      {brief ? null : <p className="m-0 text-[13.5px] leading-[1.55] font-medium text-pretty text-cc-text">{name ? t("wheel.result.spinsOn", { game: name }) : copy.tone === "none" && more ? t("wheel.result.noPrizeMore") : copy.body}</p>}
+      {brief ? null : <p className="m-0 text-[13.5px] leading-[1.55] font-medium text-pretty text-cc-text">{name ? t("wheel.result.spinsOn", { game: name }) : copy.tone === "none" && more ? t("wheel.result.noPrizeMore") : body ?? copy.body}</p>}
       {brief ? null : name && gameId ? (
         <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
           <PlayNow gameId={gameId} name={name} />
@@ -385,13 +662,23 @@ function PrizeList({ data }: { data: Wheel }) {
   );
 }
 
-function Rules({ timeZone }: { timeZone: string | null | undefined }) {
+function Rules({ timeZone, guests }: { timeZone: string | null | undefined; guests: boolean }) {
   const { t } = useTranslation();
   const city = zoneCity(timeZone);
-  const rules = [t("wheel.rules.daily"), city ? t("wheel.rules.reset", { zone: city }) : t("wheel.rules.resetNoZone"), t("wheel.rules.prizes"), t("wheel.rules.spinsDelay"), t("wheel.rules.fair")];
+  const rules = [
+    t("wheel.rules.daily"),
+    city ? t("wheel.rules.reset", { zone: city }) : t("wheel.rules.resetNoZone"),
+    ...(guests ? [t("wheel.rules.guest")] : []),
+    t("wheel.rules.prizes"),
+    t("wheel.rules.spinsDelay"),
+    t("wheel.rules.fair"),
+  ];
   return (
     <section aria-labelledby="wheel-rules" className="flex flex-col gap-4">
-      <span id="wheel-rules"><SectionTitle>{t("wheel.rules.title")}</SectionTitle></span>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <span id="wheel-rules"><SectionTitle>{t("wheel.rules.title")}</SectionTitle></span>
+        <button type="button" className={cn(TEXT_LINK, "text-[14px] text-[#e5d5f7]")} onClick={(e) => supportPanel.open(e.currentTarget)}>{t("wheel.getHelp")}</button>
+      </div>
       <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2">
         {rules.map((rule, i) => (
           <li key={i} className="flex items-start gap-3 rounded-cc-xl border border-cc-line bg-white/[.02] px-4 py-[14px]">

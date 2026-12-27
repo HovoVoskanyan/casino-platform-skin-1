@@ -1,0 +1,255 @@
+{
+  "use": "Test-only view models for staging. Not real offers, payouts, APIs or weights.",
+  "displayCurrency": "PHP",
+  "config": {
+    "version": "example-eight-v1",
+    "segments": [
+      {
+        "id": "t0",
+        "label": "5 free spins",
+        "type": "free_spins",
+        "clockwiseIndex": 0,
+        "expectedFinalDegreesCW": 337.5
+      },
+      {
+        "id": "t1",
+        "label": "₱20 bonus",
+        "type": "bonus_money",
+        "clockwiseIndex": 1,
+        "expectedFinalDegreesCW": 292.5
+      },
+      {
+        "id": "t2",
+        "label": "No prize",
+        "type": "no_prize",
+        "clockwiseIndex": 2,
+        "expectedFinalDegreesCW": 247.5
+      },
+      {
+        "id": "t3",
+        "label": "10 free spins",
+        "type": "free_spins",
+        "clockwiseIndex": 3,
+        "expectedFinalDegreesCW": 202.5
+      },
+      {
+        "id": "t4",
+        "label": "₱50 bonus",
+        "type": "bonus_money",
+        "clockwiseIndex": 4,
+        "expectedFinalDegreesCW": 157.5
+      },
+      {
+        "id": "t5",
+        "label": "25 free spins",
+        "type": "free_spins",
+        "clockwiseIndex": 5,
+        "expectedFinalDegreesCW": 112.5
+      },
+      {
+        "id": "t6",
+        "label": "No prize",
+        "type": "no_prize",
+        "clockwiseIndex": 6,
+        "expectedFinalDegreesCW": 67.5
+      },
+      {
+        "id": "t7",
+        "label": "₱500 bonus",
+        "type": "bonus_money",
+        "clockwiseIndex": 7,
+        "expectedFinalDegreesCW": 22.5
+      }
+    ]
+  },
+  "cases": [
+    {
+      "id": "appEntry",
+      "input": {
+        "placement": "app",
+        "eligible": true,
+        "install": "prompt_available"
+      },
+      "frame": "02",
+      "next": "install_or_spin"
+    },
+    {
+      "id": "wheelEntry",
+      "input": {
+        "placement": "wheel",
+        "eligible": true,
+        "install": "manual"
+      },
+      "frame": "01",
+      "next": "spin_or_install_help"
+    },
+    {
+      "id": "accountRequired",
+      "input": {
+        "guestAllowed": false,
+        "signedIn": false
+      },
+      "frame": "13",
+      "next": "sign_in_to_spin"
+    },
+    {
+      "id": "missingResponse",
+      "input": {
+        "request": "draw-001",
+        "status": "unknown"
+      },
+      "frame": "11",
+      "next": "read_same_request"
+    },
+    {
+      "id": "guestReservation",
+      "input": {
+        "request": "draw-001",
+        "segmentId": "t5",
+        "reservation": "hold-001",
+        "awardType": "free_spins",
+        "count": 25,
+        "claimStatus": "held"
+      },
+      "frame": "03",
+      "next": "resume_or_authenticate"
+    },
+    {
+      "id": "paused",
+      "input": {
+        "reservation": "hold-001",
+        "claimStatus": "held",
+        "dismissed": true
+      },
+      "frame": "04",
+      "next": "finish_same_claim"
+    },
+    {
+      "id": "returnFromAuth",
+      "input": {
+        "reservation": "hold-001",
+        "claimStatus": "held",
+        "auth": "verification_required"
+      },
+      "frame": "05",
+      "next": "existing_verification"
+    },
+    {
+      "id": "confirmedCredit",
+      "input": {
+        "reservation": "hold-001",
+        "award": "reward-001",
+        "count": 25,
+        "claimStatus": "credited"
+      },
+      "frame": "06",
+      "next": "view_bonuses"
+    },
+    {
+      "id": "confirmOneTitle",
+      "input": {
+        "award": "reward-001",
+        "count": 25,
+        "selection": "game-a",
+        "eligibleIds": [
+          "game-a",
+          "game-b",
+          "game-c"
+        ]
+      },
+      "frame": "07",
+      "next": "assign_once"
+    },
+    {
+      "id": "grantPending",
+      "input": {
+        "award": "reward-001",
+        "assignment": "delivery-001",
+        "game": "game-a",
+        "delivery": "processing"
+      },
+      "frame": "08",
+      "next": "read_delivery_only"
+    },
+    {
+      "id": "grantConfirmed",
+      "input": {
+        "award": "reward-001",
+        "assignment": "delivery-001",
+        "game": "game-a",
+        "delivery": "ready"
+      },
+      "frame": "09",
+      "next": "open_assigned_game"
+    },
+    {
+      "id": "miss",
+      "input": {
+        "request": "draw-002",
+        "segmentId": "t6",
+        "claimStatus": "none",
+        "nextSpinAt": "2026-12-28T00:00:00+08:00"
+      },
+      "frame": "10",
+      "next": "done"
+    },
+    {
+      "id": "money",
+      "input": {
+        "request": "draw-003",
+        "segmentId": "t4",
+        "award": "reward-002",
+        "claimStatus": "credited",
+        "bonusAmount": "50.00",
+        "currency": "PHP"
+      },
+      "frame": "14",
+      "next": "view_terms"
+    },
+    {
+      "id": "expired",
+      "input": {
+        "request": "draw-004",
+        "reservation": "hold-004",
+        "claimStatus": "expired",
+        "credited": false
+      },
+      "frame": "15",
+      "next": "read_eligibility"
+    },
+    {
+      "id": "unavailableGame",
+      "input": {
+        "award": "reward-003",
+        "eligibleIds": [],
+        "count": 10
+      },
+      "frame": "07-empty",
+      "next": "support_or_refresh"
+    },
+    {
+      "id": "foreignReservation",
+      "input": {
+        "request": "draw-005",
+        "ownerVerified": false
+      },
+      "frame": "restricted",
+      "next": "deny_disclosure"
+    },
+    {
+      "id": "badMapping",
+      "input": {
+        "request": "draw-006",
+        "segmentId": "legacy_9",
+        "status": "unresolved_mapping"
+      },
+      "frame": "11",
+      "next": "reconcile_no_second_draw"
+    }
+  ],
+  "gameDisplayNames": {
+    "game-a": "Crazy777",
+    "game-b": "Fortune Tiger",
+    "game-c": "3 Super Ace"
+  }
+}

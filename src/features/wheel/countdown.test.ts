@@ -53,7 +53,7 @@ describe("the result's words", () => {
   const spin = (over: Partial<WheelSpin>): WheelSpin => ({
     spinId: "s", segmentId: "g", segmentPosition: 0, label: "₱500 Bonus", prizeType: "bonusMoney", outcome: "granted", currency: "PHP",
     amountCents: 50_000, freeSpinsCount: null, spinDay: "2026-10-15", spunAt: "2026-10-15T01:00:00Z", nextSpinAt: "2026-10-15T16:00:00Z",
-    replayed: false, proof: { seed: "x", roll: 1, totalWeight: 2, eligibleWeights: "" }, freeSpinGameIds: [], chosenGameId: null, chooseBy: null,
+    replayed: false, proof: { seed: "x", roll: 1, totalWeight: 2, eligibleWeights: "" }, freeSpinGameIds: [], chosenGameId: null, chooseBy: null, claimBy: null, guest: false,
     source: "daily", ...over,
   });
 
@@ -61,7 +61,7 @@ describe("the result's words", () => {
     expect(resultCopy(t, spin({}))).toMatchObject({ tone: "win", headline: "You won ₱500 bonus!", link: "bonuses" });
     expect(resultCopy(t, spin({ prizeType: "freeSpins", amountCents: null, freeSpinsCount: 1 })).headline).toBe("You won 1 free spin!");
     expect(resultCopy(t, spin({ prizeType: "freeSpins", amountCents: null, freeSpinsCount: 20 })).headline).toBe("You won 20 free spins!");
-    expect(resultCopy(t, spin({ prizeType: "noPrize", outcome: "noPrize", amountCents: null }))).toMatchObject({ tone: "none", headline: "No luck today", link: null });
+    expect(resultCopy(t, spin({ prizeType: "noPrize", outcome: "noPrize", amountCents: null }))).toMatchObject({ tone: "none", headline: "No prize this time", link: null });
     expect(resultCopy(t, spin({ outcome: "pending" }))).toMatchObject({ tone: "pending", headline: "You won ₱500 bonus!", body: "We’re adding it to your account — it will show up in a moment." });
     expect(resultCopy(t, spin({ outcome: "failed" }))).toMatchObject({ tone: "failed", headline: "You won ₱500 bonus!", link: "support" });
     // free spins on several games: no link yet — the choice panel under it is the next step

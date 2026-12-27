@@ -104,6 +104,11 @@
 
 /* A phone on its side: ≥768px wide (so `md:` applies) but under 500px tall — the sticky chrome must give way. */
 @custom-variant short (@media (max-height: 500px));
+/* The Lucky Wheel side by side with its actions: from 900px wide, and on a phone on its side. */
+@custom-variant duo {
+  @media (min-width: 900px) { @slot; }
+  @media (max-height: 500px) { @slot; }
+}
 
 @layer base {
   * { box-sizing: border-box; }

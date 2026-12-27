@@ -2733,6 +2733,127 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/bonus/wheel/guest-spin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A guest's spin (anonymous; a server cookie identifies the browser). A prize is held (outcome = held, claimBy = 24 h) until a NEW account claims it; no prize is final. The same requestId answers the same spin (replayed = true). 409 WHEEL_NOT_AVAILABLE; 409 WHEEL_GUEST_LIMIT (sign in to spin). */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["GuestSpinWheelRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WheelSpinResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bonus/wheel/guest-spin/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Binds the browser's held guest prize to the signed-in NEW account: awaitingVerification until the account has a verified email, else credited (granted / awaitingGame / pending). 404 WHEEL_GUEST_NOTHING_HELD; 409 WHEEL_GUEST_NOT_NEW_ACCOUNT, WHEEL_GUEST_EXPIRED, WHEEL_GUEST_ALREADY_CLAIMED. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WheelSpinResponse"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/bonus/wheel/spins/{spinId}/choose": {
         parameters: {
             query?: never;
@@ -3889,6 +4010,9 @@ export interface components {
             /** Format: date-time */
             chooseBy: unknown;
             source: components["schemas"]["WheelSpinSource"];
+            /** Format: date-time */
+            claimBy: unknown;
+            guest: boolean;
         };
         WheelProofResponse: {
             seed: string;
@@ -3899,7 +4023,7 @@ export interface components {
             eligibleWeights: string;
         };
         /** @enum {unknown} */
-        WheelSpinOutcome: "pending" | "noPrize" | "granted" | "failed" | "awaitingGame";
+        WheelSpinOutcome: "pending" | "noPrize" | "granted" | "failed" | "awaitingGame" | "held" | "awaitingVerification" | "expired";
         /** @enum {unknown} */
         WheelPrizeType: "noPrize" | "bonusMoney" | "freeSpins";
         WheelResponse: {
@@ -3917,6 +4041,8 @@ export interface components {
             pendingChoices: components["schemas"]["WheelSpinResponse"][];
             /** Format: int32 */
             extraSpins: number;
+            guestSpin: null | components["schemas"]["WheelSpinResponse"];
+            guestSpinsEnabled: boolean;
         };
         WheelSegmentResponse: {
             /** Format: uuid */
@@ -3933,7 +4059,7 @@ export interface components {
             eligible: boolean;
         };
         /** @enum {unknown} */
-        WheelPlayerState: "unavailable" | "signInRequired" | "ready" | "spunToday" | "closedToday" | "ended" | "restricted" | "nothingToWin";
+        WheelPlayerState: "unavailable" | "signInRequired" | "ready" | "spunToday" | "closedToday" | "ended" | "restricted" | "nothingToWin" | "guestReady";
         ChooseWheelGameRequest: {
             gameId: string;
         };
@@ -3942,6 +4068,9 @@ export interface components {
         };
         /** @enum {unknown} */
         WheelSpinSource: "daily" | "granted";
+        GuestSpinWheelRequest: {
+            requestId: string;
+        };
     };
     responses: never;
     parameters: never;

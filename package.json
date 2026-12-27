@@ -22,7 +22,8 @@
     "e2e:play": "node e2e/play-and-pay.mjs",
     "e2e:bonus": "node e2e/bonuses.mjs",
     "e2e:support": "node e2e/support.mjs",
-    "e2e:notifications": "node e2e/notifications.mjs"
+    "e2e:notifications": "node e2e/notifications.mjs",
+    "e2e:wheel-shots": "node e2e/lucky-wheel-shots.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",

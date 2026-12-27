@@ -28,6 +28,13 @@ export interface Wheel extends Omit<WheelResponse, "segments" | "pendingChoices"
   pendingChoices: WheelSpin[];
   /** Extra spins an operator gave this player, usable after the day's free spin — never undefined. */
   extraSpins: number;
+  /**
+   * A guest's spin for this browser (today's, or a prize still held for a new account); for a signed-in player, a
+   * guest prize bound to them and not yet credited — never undefined.
+   */
+  guestSpin: WheelSpin | null;
+  /** Guests may spin on this skin (owner 2026-12-27) — never undefined. */
+  guestSpinsEnabled: boolean;
   clockOffsetMs: number;
 }
 
@@ -45,6 +52,8 @@ export function toWheel(data: WheelResponse, receivedAt: number): Wheel {
     segments: [...(data.segments ?? [])].sort((a, z) => a.position - z.position),
     pendingChoices: data.pendingChoices ?? [],
     extraSpins: Math.max(0, data.extraSpins ?? 0),
+    guestSpin: data.guestSpin ?? null,
+    guestSpinsEnabled: data.guestSpinsEnabled ?? false,
     clockOffsetMs: server === null ? 0 : server - receivedAt,
   };
 }
@@ -81,6 +90,29 @@ export function useSpinWheel() {
   return useMutation<WheelSpin, ApiError, { requestId: string }>({
     mutationFn: async ({ requestId }) => (await api.POST("/api/bonus/wheel/spin", { body: { requestId } })).data!,
     // A prize is a bonus or free spins: everything bonus answers for this player may have changed.
+    onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.session.bonusAll() }),
+  });
+}
+
+/**
+ * POST /api/bonus/wheel/guest-spin — a guest's spin (owner 2026-12-27), anonymous: a server cookie names the browser.
+ * A prize comes back `held` with its `claimBy` (24 h) and is credited only to a NEW account; `noPrize` is final. The
+ * same `requestId` answers the same spin, as for a player.
+ */
+export function useGuestSpinWheel() {
+  return useMutation<WheelSpin, ApiError, { requestId: string }>({
+    mutationFn: async ({ requestId }) => (await api.POST("/api/bonus/wheel/guest-spin", { body: { requestId } })).data!,
+  });
+}
+
+/**
+ * POST /api/bonus/wheel/guest-spin/claim — binds this browser's held prize to the signed-in account (the server's
+ * cookie identifies the hold; no body). `awaitingVerification` until the account has a verified email, else credited.
+ */
+export function useClaimGuestSpin() {
+  const qc = useQueryClient();
+  return useMutation<WheelSpin, ApiError, void>({
+    mutationFn: async () => (await api.POST("/api/bonus/wheel/guest-spin/claim")).data!,
     onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.session.bonusAll() }),
   });
 }

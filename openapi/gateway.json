@@ -2403,6 +2403,115 @@
         ]
       }
     },
+    "/api/bonus/wheel/guest-spin": {
+      "post": {
+        "tags": [
+          "Lucky Wheel (player)"
+        ],
+        "summary": "A guest's spin (anonymous; a server cookie identifies the browser). A prize is held (outcome = held, claimBy = 24 h) until a NEW account claims it; no prize is final. The same requestId answers the same spin (replayed = true). 409 WHEEL_NOT_AVAILABLE; 409 WHEEL_GUEST_LIMIT (sign in to spin).",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuestSpinWheelRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WheelSpinResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/bonus/wheel/guest-spin/claim": {
+      "post": {
+        "tags": [
+          "Lucky Wheel (player)"
+        ],
+        "summary": "Binds the browser's held guest prize to the signed-in NEW account: awaitingVerification until the account has a verified email, else credited (granted / awaitingGame / pending). 404 WHEEL_GUEST_NOTHING_HELD; 409 WHEEL_GUEST_NOT_NEW_ACCOUNT, WHEEL_GUEST_EXPIRED, WHEEL_GUEST_ALREADY_CLAIMED.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WheelSpinResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "playerCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/bonus/wheel/spins/{spinId}/choose": {
       "post": {
         "tags": [
@@ -5472,7 +5581,9 @@
           "freeSpinGameIds",
           "chosenGameId",
           "chooseBy",
-          "source"
+          "source",
+          "claimBy",
+          "guest"
         ],
         "type": "object",
         "properties": {
@@ -5547,6 +5658,12 @@
           },
           "source": {
             "$ref": "#/components/schemas/WheelSpinSource"
+          },
+          "claimBy": {
+            "format": "date-time"
+          },
+          "guest": {
+            "type": "boolean"
           }
         }
       },
@@ -5581,7 +5698,10 @@
           "noPrize",
           "granted",
           "failed",
-          "awaitingGame"
+          "awaitingGame",
+          "held",
+          "awaitingVerification",
+          "expired"
         ]
       },
       "WheelPrizeType": {
@@ -5603,7 +5723,9 @@
           "segments",
           "todaySpin",
           "pendingChoices",
-          "extraSpins"
+          "extraSpins",
+          "guestSpin",
+          "guestSpinsEnabled"
         ],
         "type": "object",
         "properties": {
@@ -5662,6 +5784,19 @@
           "extraSpins": {
             "type": "integer",
             "format": "int32"
+          },
+          "guestSpin": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/WheelSpinResponse"
+              }
+            ]
+          },
+          "guestSpinsEnabled": {
+            "type": "boolean"
           }
         }
       },
@@ -5726,7 +5861,8 @@
           "closedToday",
           "ended",
           "restricted",
-          "nothingToWin"
+          "nothingToWin",
+          "guestReady"
         ]
       },
       "ChooseWheelGameRequest": {
@@ -5759,6 +5895,17 @@
           "daily",
           "granted"
         ]
+      },
+      "GuestSpinWheelRequest": {
+        "required": [
+          "requestId"
+        ],
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string"
+          }
+        }
       }
     },
     "securitySchemes": {
